@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 |
 | Date prepared | 2026-12-17 |
-| Status | **Prepared for John's approval. Not yet signed.** |
+| Status | **Accepted with conditions** by John Hilton Jr., December 17, 2026 |
 | Accepted engineering baseline | `2e4035dc36e06ff1572bced0d492c16238f86bf9` (tooling, tests, cost model) |
 | Closeout documentation | Branch `review/sprint0-closeout`: one documentation and hygiene commit on top of the baseline, with no tooling changes |
 | What acceptance means | The Sprint 0 tooling and evidence are fit to support Sprint 1 **offline** engineering. It does **not** approve a deployment, a push, a merge, a role assignment or any subscription change. |
@@ -17,7 +17,7 @@
 
 | Gate | Criterion | Result | Evidence |
 |---|---|---|---|
-| G1 | Independent review of the diffs and tests | **This record.** John reviewed each bundle's diff; `git diff --check` clean; Beehive tests **158 passed** at `2e4035d` | John's review notes; Beehive test runs |
+| G1 | Independent review of the diffs and tests | **Accepted with conditions (Dec 17, 2026).** John reviewed each bundle's diff; `git diff --check` clean; Beehive tests **158 passed** at `2e4035d` | John's review notes; Beehive test runs |
 | G2 | Upstream pins verified, including the Bicep published digest | **Passed**: exit 0, "All pins verified against upstream" | `evidence/2026-12-17-upstream-pin-verification.md` (Beehive output to be pasted) |
 | G3 | `ecdw-static` green on GitHub | **Passed**: run `50167599420` on `review/g6-pricing` at `2e4035d`, 59 s. The closeout commits change documentation and `.gitignore` only. | GitHub Actions run 50167599420 | GitHub Actions run URL |
 | G4 | Inventory COMPLETE; no candidate overlap with live prefixes | **Passed**: 15/15 collections; `validate-plan.py` against 4 private prefixes, no overlap; overlap test runs on Beehive (not skipped). **Open sub-item:** `--public` summary into `evidence/sandbox-inventory/` | Private inventory; public summary to be generated |
@@ -50,7 +50,8 @@
 
 | | |
 |---|---|
-| Decision | ☐ Accepted ☐ Accepted with conditions ☐ Not accepted |
-| Conditions or comments | |
+| Decision | ☐ Accepted ☒ **Accepted with conditions** ☐ Not accepted |
+| Statement | "I accept engineering baseline `2e4035d` for Harbor & Pine ECDW Sprint 1 offline engineering. Acceptance is based on the completed regression testing, upstream dependency verification, hosted CI, sandbox inventory, policy applicability assessment, cost validation and predeployment teardown safeguards." |
+| Conditions | (1) The outstanding public-safe inventory evidence (G4 `--public` summary) and the architecture decisions (G8) must be completed **before deployment**. (2) Policy enforcement, least-privilege deployment and live network connectivity **have not yet been demonstrated**, and must not be claimed until evidenced. (3) This acceptance **does not authorize** Azure deployment, role assignments, subscription changes or repository merges. |
 | Approver | John Hilton Jr. |
-| Date | |
+| Date | December 17, 2026 |

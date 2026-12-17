@@ -1,6 +1,6 @@
 # ECDW Sprint 0 — readiness package (Dec 17–19, 2026)
 
-Status (Dec 17, closeout): read-only steps executed on Beehive at `2e4035d`. G2, G3, G4 (overlap), G5, G6 and G7 passed; G1 and G8 prepared for John's approval. See [g1-acceptance-record.md](g1-acceptance-record.md) and [decision-register.md](decision-register.md). **No Azure resource has been created, changed or deleted.** Nothing in this folder creates, changes or deletes Azure resources, and nothing changes the Azure CLI default subscription.
+Status (Dec 17, closeout): read-only steps executed on Beehive at `2e4035d`. G1 **accepted with conditions** by John (Dec 17): baseline `2e4035d` approved for Sprint 1 offline engineering only. G2, G3, G4 (overlap), G5, G6 and G7 passed. Before deployment: the G4 public summary and the G8 decisions. Not yet demonstrated: policy enforcement, least-privilege deployment, live connectivity. See [g1-acceptance-record.md](g1-acceptance-record.md) and [decision-register.md](decision-register.md). **No Azure resource has been created, changed or deleted.** Nothing in this folder creates, changes or deletes Azure resources, and nothing changes the Azure CLI default subscription.
 
 ## Run on Beehive, in this order
 
