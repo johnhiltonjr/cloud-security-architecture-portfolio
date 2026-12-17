@@ -1,4 +1,4 @@
-# Cloud Security Architecture Portfolio
+# Enterprise Security Architecture Portfolio
 
 **John Hilton Jr.** · Cloud Security Engineer · [LinkedIn](https://www.linkedin.com/in/johnhilton1/)
 
@@ -24,24 +24,24 @@ Harbor & Pine is a fictional insurer with roughly 1,200 employees, a Microsoft-c
 
 | Project | Objective | Status |
 |---|---|---|
-| [Cloud Guardrails Lab — Azure + AWS](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab) | Implement preventive and detective controls, policy-as-code, secure pipelines, remediation and cross-cloud governance | Active; see [project status](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab/blob/main/docs/project-status.md) for dated evidence and remaining work |
-| Digital Workplace Modernization | Design and validate secure corporate laptop, BYOD and AVD access, hub-and-spoke networking, hybrid DNS, private connectivity and network inspection | Planned Bicep implementation and architecture validation sprint, December 20–26, 2026 |
-| Enterprise Data Protection | Translate information protection requirements into cloud and SaaS architecture, classification, DLP and validated data controls | Planned |
-| Architecture Governance & Operating Model | Establish design assurance, ownership, risk decisions, service reliability, operational readiness and cost accountability | Cross-project; evidence developed as the workstreams mature |
+| [Cloud Governance & Platform Security — Azure + AWS](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab) | Implement preventive and detective controls, policy-as-code, secure pipelines, remediation and cross-cloud governance | Active; see [project status](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab/blob/main/docs/project-status.md) for dated evidence and remaining work |
+| Enterprise Connectivity & Digital Workplace | Design and validate secure corporate laptop, BYOD and AVD access, hub-and-spoke networking, hybrid DNS, private connectivity and network inspection | Planned Bicep implementation and architecture validation sprint, December 20–26, 2026 |
+| Data Security & Information Protection | Translate information protection requirements into cloud and SaaS architecture, classification, DLP and validated data controls | Planned |
+| Technology Strategy, Governance & Operations | Establish design assurance, ownership, risk decisions, service reliability, operational readiness and cost accountability | Cross-project; evidence developed as the workstreams mature |
 
-The projects are complementary. Cloud Guardrails establishes control intent; Digital Workplace engineers network and workload infrastructure under that contract; Data Protection defines requirements for sensitive information; governance makes the decisions, trade-offs and operating responsibilities defensible.
+The projects are complementary. Cloud Governance & Platform Security establishes control intent; Enterprise Connectivity & Digital Workplace engineers network and workload infrastructure under that contract; Data Security & Information Protection defines requirements for sensitive information; governance makes the decisions, trade-offs and operating responsibilities defensible.
 
 See the [portfolio roadmap and integration model](PORTFOLIO-ROADMAP.md) for control mappings, the phased transition from AFG and next delivery objectives.
 
 ## Historical architecture case study — Auburn Financial Group
 
-The [AFG Enterprise Security Architecture Transformation case study](AFG-CASE-STUDY.md) preserves the original architectural narrative, previous design decisions and evidence links. AFG is a separate fictional finance scenario, not an implemented Harbor & Pine environment.
+The [AFG — Enterprise Architecture Case Study](AFG-CASE-STUDY.md) preserves the original architectural narrative, previous design decisions and evidence links. AFG is a separate fictional finance scenario, not an implemented Harbor & Pine environment.
 
 | Existing work | Evidence |
 |---|---|
-| Brownfield assessment and engineering foundation | [Enterprise assessment](00-enterprise-assessment/README.md) · [Bootstrap](00-bootstrap/README.md) |
-| Azure Landing Zone and brownfield subscription transition | [Landing zone](01-azure-landing-zone/README.md) · [Validation](01-azure-landing-zone/evidence/phase1-landing-zone-validation.md) |
-| Representative policy-as-code and storage exposure control | [Cloud governance](02-cloud-governance/README.md) · [Validation](02-cloud-governance/evidence/phase2-governance-validation.md) |
+| Brownfield assessment and engineering foundation | [Enterprise Discovery & Risk Assessment](00-enterprise-assessment/README.md) · [Bootstrap](00-bootstrap/README.md) |
+| Azure Landing Zone and brownfield subscription transition | [Cloud Platform Foundation](01-azure-landing-zone/README.md) · [Validation](01-azure-landing-zone/evidence/phase1-landing-zone-validation.md) |
+| Representative policy-as-code and storage exposure control | [Governance & Security Guardrails](02-cloud-governance/README.md) · [Validation](02-cloud-governance/evidence/phase2-governance-validation.md) |
 | Architecture decisions | [Landing-zone governance boundary](01-azure-landing-zone/decisions/ADR-002-azure-landing-zone-governance-boundary-model.md) · [Brownfield transition](01-azure-landing-zone/decisions/ADR-003-brownfield-subscription-transition-strategy.md) |
 | Workload identity design | [Threat model](03-zero-trust-identity/workload-identity-threat-model.md) — design, validation pending |
 
@@ -52,7 +52,7 @@ The original phase IDs and evidence remain intact. Future work follows the updat
 | Area | Tools and practices |
 |---|---|
 | Cloud architecture | Azure Landing Zones, Azure networking, Private Link, hybrid DNS, Azure Policy; selected AWS IAM, S3, networking and governance scenarios |
-| Infrastructure as code | Terraform for cloud guardrails, Bicep for the proposed Digital Workplace workstream; separate resource ownership |
+| Infrastructure as code | Terraform for cloud guardrails, Bicep for the proposed Enterprise Connectivity & Digital Workplace workstream; separate resource ownership |
 | Secure delivery | GitHub Actions, Azure DevOps, OIDC federation, Checkov, OPA/Rego, controlled deployments |
 | Identity and workload security | Microsoft Entra ID, Conditional Access, RBAC, PIM, managed and federated identities |
 | Information protection | Microsoft Purview and DLP where supported, classification, encryption, secrets and key management, secure storage |
@@ -61,8 +61,8 @@ The original phase IDs and evidence remain intact. Future work follows the updat
 
 Supporting repositories:
 
-- [Cloud Security Python Journey](https://github.com/johnhiltonjr/cloud-security-python-journey) — security-focused programming and automation practice.
-- [MyAzureCloudProjects](https://github.com/johnhiltonjr/MyAzureCloudProjects) — earlier hands-on Azure security and cloud engineering exercises.
+- [Cloud Security Automation Engineering](https://github.com/johnhiltonjr/cloud-security-python-journey) — security-focused programming and automation practice.
+- [Azure Security Engineering Foundations](https://github.com/johnhiltonjr/MyAzureCloudProjects) — earlier hands-on Azure security and cloud engineering exercises.
 
 Technologies listed are areas of practice, design or evaluation; their inclusion does not establish completed implementation or vendor certification.
 

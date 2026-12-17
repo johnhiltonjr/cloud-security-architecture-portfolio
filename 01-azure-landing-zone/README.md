@@ -1,4 +1,6 @@
-﻿# Phase 1 — Azure Landing Zone
+# Phase 01 — Cloud Platform Foundation
+
+> **Portfolio direction (December 2026):** Retained as the historical validated AFG cloud platform foundation. Reuse patterns through separate Harbor & Pine decisions; do not imply the same environment was deployed. See the [portfolio roadmap](../PORTFOLIO-ROADMAP.md).
 
 ## Objective
 
