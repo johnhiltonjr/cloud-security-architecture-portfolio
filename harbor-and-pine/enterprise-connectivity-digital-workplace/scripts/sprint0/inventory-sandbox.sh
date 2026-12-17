@@ -121,6 +121,10 @@ run_graph private-dns "resources | where type =~ 'microsoft.network/privatednszo
 # Policy: assignments and exemptions at, inherited into, and below this subscription
 run_az policy-assignments policy assignment list --scope "$SUB_SCOPE" --disable-scope-strict-match
 run_az policy-exemptions  policy exemption list  --scope "$SUB_SCOPE" --disable-scope-strict-match
+# Definitions (and initiative members) referenced by those assignments: read-only GETs (R11)
+EXPECTED+=(policy-definitions)
+"${SUPPORT[@]}" policy-defs --out-dir "$OUT" 2> "$OUT/errors/policy-definitions.stderr"
+case "$?" in 0) echo "ok     policy-definitions" ;; *) echo "INCOMPLETE policy-definitions" ;; esac
 
 # Defender for Cloud plans
 run_az defender-pricing security pricing list --subscription "$SUB_ID"

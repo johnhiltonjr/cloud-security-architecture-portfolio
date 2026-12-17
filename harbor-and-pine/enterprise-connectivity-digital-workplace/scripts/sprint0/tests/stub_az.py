@@ -43,12 +43,36 @@ if has("account", "show"):
 if args[:1] == ["version"]:
     out({"azure-cli": "2.99.0"})
 
+if has("rest") and has("--method", "get"):
+    url = args[args.index("--url") + 1]
+    if "policydef_fail" in scenario:
+        fail("ERROR: (AuthorizationFailed) simulated")
+    if "/policyDefinitions/" in url:
+        pid = url.split("https://management.azure.com", 1)[1].split("?", 1)[0]
+        out({"id": pid, "properties": {"displayName": "Allowed locations", "parameters": {},
+                                       "policyRule": {"if": {"not": {"field": "location", "in": ["southcentralus"]}},
+                                                      "then": {"effect": "deny"}}}})
+    fail(f"stub az: unhandled GET {url}", 99)
+
 if has("rest"):
     body = json.load(open(args[args.index("--body") + 1][1:]))
+    if os.environ.get("STUB_BODY_LOG"):
+        with open(os.environ["STUB_BODY_LOG"], "a") as fh:
+            fh.write(json.dumps(body) + "\n")
     q, token = body["query"], body["options"].get("$skipToken")
+    # ---- teardown safeguard queries (R09/R14) ----
+    td = {"tags['project']": "foreign", "mv-expand p = properties.virtualNetworkPeerings": "dep_peering",
+          "virtualnetworklinks' and not(": "dep_dnslink", "| where not(tolower(tostring(properties.virtualNetwork.id))": "dep_zonelink",
+          "privateendpoints' and not(": "dep_pe", "networkinterfaces' and not(": "dep_nic", "flowlogs": "dep_flowlog"}
+    for marker, flag in td.items():
+        if marker in q:
+            if "td_graph_fail" in scenario:
+                fail("ERROR: (Throttled) simulated")
+            rows = [{"id": "/subscriptions/x/resourceGroups/other/providers/y/z"}] if flag in scenario else []
+            out({"totalRecords": len(rows), "count": len(rows), "resultTruncated": "false", "data": rows})
     if "graph_fail" in scenario and "networkwatchers" in q:
         fail("ERROR: (BadRequest) simulated Resource Graph failure")
-    sub = body["subscriptions"][0]
+    sub = body.get("subscriptions", [os.environ["STUB_SUB"]])[0]
     if "graph_truncated" in scenario and "| project id, name, type, resourceGroup" in q:
         out({"totalRecords": 5, "count": 1, "resultTruncated": "true",
              "data": [{"id": f"/subscriptions/{sub}/resourceGroups/rg1/providers/x/y/r0", "name": "r0",
@@ -74,7 +98,25 @@ if has("rest"):
 if has("group", "list"):
     out([{"name": "rg-hp-jit-lab-scus-01", "location": "southcentralus", "tags": {"owner": "john"}}])
 if has("lock", "list"):
+    if "lock" in scenario:
+        out([{"id": f"/subscriptions/{os.environ['STUB_SUB']}/resourceGroups/rg-hp-ecdw-scus-01/providers/Microsoft.Authorization/locks/keep", "level": "CanNotDelete"}])
+    if "sub_lock" in scenario:
+        out([{"id": f"/subscriptions/{os.environ['STUB_SUB']}/providers/Microsoft.Authorization/locks/protect", "level": "CanNotDelete"}])
+    if "other_lock" in scenario:
+        out([{"id": f"/subscriptions/{os.environ['STUB_SUB']}/resourceGroups/rg-hp-jit-lab-scus-01/providers/Microsoft.Authorization/locks/jit", "level": "CanNotDelete"}])
     out([])
+if has("group", "show"):
+    if "rg_missing" in scenario:
+        fail("ERROR: (ResourceGroupNotFound)", 3)
+    tags = {"project": "harbor-and-pine-ecdw", "managedBy": "bicep", "lifecycle": "temporary-lab"}
+    if "rg_tags_wrong" in scenario:
+        tags["managedBy"] = "terraform"
+    out({"name": args[args.index("--name") + 1], "tags": tags})
+if has("group", "delete"):
+    sys.exit(1 if "delete_fail" in scenario else 0)
+if has("group", "exists"):
+    print("true" if "delete_fail" in scenario else "false")
+    sys.exit(0)
 if has("policy", "assignment", "list"):
     out([{"displayName": "Allowed locations", "scope": "/providers/Microsoft.Management/managementGroups/mg-lab",
           "enforcementMode": "Default", "notScopes": [],

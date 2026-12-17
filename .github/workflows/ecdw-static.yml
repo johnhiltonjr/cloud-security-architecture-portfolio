@@ -101,12 +101,12 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" validate-plan.py
           "$RUNNER_TEMP/venv/bin/python" -m pytest -q -p no:cacheprovider tests
 
-      - name: Inventory script tests (stub Azure CLI; no Azure access)
+      - name: "Script tests: inventory, policy applicability, pricing, teardown (stub Azure CLI; no Azure access)"
         id: script_tests
         working-directory: ${{ env.ECDW_DIR }}/scripts/sprint0
         run: |
           set -euo pipefail
-          bash -n inventory-sandbox.sh
+          for s in inventory-sandbox.sh teardown-ecdw.sh verify-upstream-pins.sh; do bash -n "$s"; done
           "$RUNNER_TEMP/venv/bin/python" -m pytest -q -p no:cacheprovider tests
 
       - name: Job summary (reports actual step outcomes)
@@ -132,7 +132,7 @@ jobs:
             echo "| Bicep lint | $LINT (exit code $LINT_RC) |"
             echo "| Hash-pinned dependencies | $DEPS |"
             echo "| Network-plan tests | $PLAN |"
-            echo "| Inventory script tests (stub az) | $SCRIPTS |"
+            echo "| Script tests: inventory, policy, pricing, teardown (stub az) | $SCRIPTS |"
             echo
             echo "Outcome \`skipped\` means an earlier step failed. **Not validated here:** Azure what-if, policy, deployment, connectivity."
           } >> "$GITHUB_STEP_SUMMARY"

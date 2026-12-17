@@ -127,7 +127,7 @@ def _az_rest(body: dict, workdir: Path) -> tuple[int, dict | None, str]:
         return EXIT_ERROR, None, f"unparseable response: {exc}"
 
 
-def graph_query(subscription_id: str, query: str, workdir: Path) -> dict:
+def graph_query(subscription_id: str | None, query: str, workdir: Path) -> dict:
     """Run a Resource Graph query and follow $skipToken until exhausted.
 
     Returns {"data": [...], "pages": n, "totalRecords": t|None, "complete": bool,
@@ -141,7 +141,10 @@ def graph_query(subscription_id: str, query: str, workdir: Path) -> dict:
         options = {"resultFormat": "objectArray"}
         if token:
             options["$skipToken"] = token
-        rc, resp, err = _az_rest({"subscriptions": [subscription_id], "query": query, "options": options}, workdir)
+        body = {"query": query, "options": options}
+        if subscription_id:  # None = every subscription the caller can read (used for dependency checks)
+            body["subscriptions"] = [subscription_id]
+        rc, resp, err = _az_rest(body, workdir)
         if rc != 0 or resp is None:
             return {"data": rows, "pages": pages, "totalRecords": total, "complete": False,
                     "reason": f"page {pages + 1} failed: {err.strip()[:500]}", "exit_code": rc or EXIT_ERROR}
@@ -164,6 +167,48 @@ def graph_query(subscription_id: str, query: str, workdir: Path) -> dict:
         return {"data": rows, "pages": pages, "totalRecords": total, "complete": False,
                 "reason": f"received {len(rows)} rows but totalRecords={total}", "exit_code": EXIT_INCOMPLETE}
     return {"data": rows, "pages": pages, "totalRecords": total, "complete": True, "reason": "", "exit_code": 0}
+
+
+# ---------------------------------------------------------------- policy definitions (R11)
+POLICY_API = "2023-04-01"
+
+
+def _az_get(resource_id: str) -> tuple[int, dict | None, str]:
+    r = subprocess.run(["az", "rest", "--method", "get", "--url",
+                        f"https://management.azure.com{resource_id}?api-version={POLICY_API}", "--output", "json"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        return r.returncode, None, r.stderr
+    try:
+        return 0, json.loads(r.stdout or "{}"), ""
+    except json.JSONDecodeError as exc:
+        return EXIT_ERROR, None, f"unparseable response: {exc}"
+
+
+def fetch_policy_definitions(out_dir: Path) -> dict:
+    """Read-only GET of every policy (set) definition referenced by the collected assignments,
+    including initiative members. Returns {"definitions": {id_lower: def}, "failed": [...], "complete": bool}."""
+    src = out_dir / "policy-assignments.json"
+    if not src.exists():
+        return {"definitions": {}, "failed": ["policy-assignments.json missing"], "complete": False}
+    assignments = json.loads(src.read_text())
+    queue = sorted({a.get("policyDefinitionId", "") for a in assignments if a.get("policyDefinitionId")})
+    defs: dict[str, dict] = {}
+    failed: list[str] = []
+    while queue:
+        pid = queue.pop(0)
+        if pid.lower() in defs:
+            continue
+        rc, body, err = _az_get(pid)
+        if rc != 0 or body is None:
+            failed.append(f"{pid}: {err.strip()[:200]}")
+            continue
+        defs[pid.lower()] = body
+        for member in (body.get("properties") or {}).get("policyDefinitions") or []:
+            mid = member.get("policyDefinitionId")
+            if mid and mid.lower() not in defs:
+                queue.append(mid)
+    return {"definitions": defs, "failed": failed, "complete": not failed}
 
 
 # ---------------------------------------------------------------- completeness report
@@ -210,8 +255,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p1 = sub.add_parser("prepare-dir"); p1.add_argument("path")
     p2 = sub.add_parser("graph")
-    for a in ("--subscription-id", "--name", "--query", "--out-dir"):
+    for a in ("--name", "--query", "--out-dir"):
         p2.add_argument(a, required=True)
+    scope = p2.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--subscription-id")
+    scope.add_argument("--all-subscriptions", action="store_true")
     p3 = sub.add_parser("record")
     for a in ("--out-dir", "--name", "--status"):
         p3.add_argument(a, required=True)
@@ -219,7 +267,21 @@ def main(argv: list[str] | None = None) -> int:
     p3.add_argument("--records", type=int)
     p3.add_argument("--detail", default="")
     p4 = sub.add_parser("report"); p4.add_argument("--out-dir", required=True); p4.add_argument("--expected", nargs="*")
+    p5 = sub.add_parser("policy-defs"); p5.add_argument("--out-dir", required=True)
     args = ap.parse_args(argv)
+
+    if args.cmd == "policy-defs":
+        out = Path(args.out_dir)
+        res = fetch_policy_definitions(out)
+        old = os.umask(0o077)
+        try:
+            (out / "policy-definitions.json").write_text(json.dumps(res, indent=2))
+        finally:
+            os.umask(old)
+        status = "ok" if res["complete"] else "incomplete"
+        record(out, "policy-definitions", status, 0 if res["complete"] else EXIT_INCOMPLETE,
+               len(res["definitions"]), "; ".join(res["failed"])[:500] or "all referenced definitions fetched")
+        return EXIT_OK if res["complete"] else EXIT_INCOMPLETE
 
     if args.cmd == "prepare-dir":
         try:

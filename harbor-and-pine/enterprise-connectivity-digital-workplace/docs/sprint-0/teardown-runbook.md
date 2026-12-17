@@ -2,53 +2,57 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.1 (proposed) |
+| Version | 0.2 (proposed; revised for R09, R14) |
 | Date | 2026-12-17 |
 | Status | Proposed. To be used after Sprint 1 evidence capture. |
-| Scope | `rg-hp-ecdw-scus-01` in `sub-sandbox` **only** |
+| Tool | `scripts/sprint0/teardown-ecdw.sh` (replaces the manual commands in v0.1, whose external-peering check could not stop the deletion) |
+| Scope | Only resource groups matching `rg-hp-ecdw-*` in the verified subscription |
 | Approver | John |
 
 ## Preconditions
 
-- [ ] Evidence for every executed test is saved and sanitized (test register updated).
-- [ ] John has approved teardown in the evidence log (date and time).
-- [ ] The pre-deployment sandbox inventory exists, so "before" and "after" can be compared.
+- [ ] Evidence for every executed test is saved and sanitized.
+- [ ] The pre-deployment inventory exists (for before/after comparison).
+- [ ] John's teardown approval is recorded in the evidence log (date and time).
 
-## Steps
+## Step 1: dry run (default; deletes nothing)
 
 ```bash
-RG=rg-hp-ecdw-scus-01
-az account set --subscription sub-sandbox
-test "$(az account show --query name -o tsv)" = "sub-sandbox"
-
-# 1. Show exactly what will be deleted. Stop if anything unexpected is listed.
-az resource list -g "$RG" --query "[].{name:name,type:type}" -o table
-az group show -n "$RG" --query "tags" -o json        # must show managedBy=bicep, project=harbor-and-pine-ecdw
-
-# 2. Check nothing outside the group depends on ECDW (peerings from other VNets).
-az network vnet list --query "[?resourceGroup!='$RG'].{vnet:name, peers:virtualNetworkPeerings[].remoteVirtualNetwork.id}" -o json \
-  | grep -i "$RG" && echo "STOP: a VNet outside ECDW peers into it" || echo "No external peerings into ECDW"
-
-# 3. Delete the resource group (the only destructive command in this runbook).
-az group delete -n "$RG" --yes            # waits for completion; omit --no-wait on purpose
-
-# 4. Verify.
-az group exists -n "$RG"                                    # expect: false
-az resource list --tag project=harbor-and-pine-ecdw -o table   # expect: empty
-az network private-dns zone list --query "[?resourceGroup=='$RG']" -o table  # expect: empty
+bash scripts/sprint0/teardown-ecdw.sh --subscription-id <GUID> --tenant-id <GUID> --expected-name sub-sandbox \
+  --resource-group rg-hp-ecdw-scus-01 --out "$HOME/ecdw-private/teardown-$(date +%Y%m%dT%H%M%S)"
 ```
 
-## Afterwards
+Every safeguard must report `ok`. **Any** failure, incomplete query or unexpected finding → `BLOCKED` (exit 4) and nothing is deleted.
+
+| Safeguard | Blocks when | Search scope |
+|---|---|---|
+| S1 rg-ownership | RG missing, or tags `project` / `managedBy` / `lifecycle` aren't the ECDW values | RG |
+| S2 locks | Any lock at subscription scope, on the RG, or on a resource in it | Subscription |
+| S3 foreign-resources | Any resource in the RG without `project=harbor-and-pine-ecdw` | RG |
+| S4 inbound-peerings | A VNet **outside** the RG peers to an ECDW VNet (R09) | **All readable subscriptions** |
+| S5 external-dns-links | A private DNS zone outside the RG links to an ECDW VNet | All readable subscriptions |
+| S6 ecdw-zone-links-out | The ECDW private zone links to a VNet outside the RG (others resolve through it) | All readable subscriptions |
+| S7 external-private-endpoints | A private endpoint outside the RG targets an ECDW resource | All readable subscriptions |
+| S8 external-nics | A NIC outside the RG sits in an ECDW subnet | All readable subscriptions |
+| S9 flow-logs | A flow log (in a Network Watcher group) targets an ECDW resource | All readable subscriptions |
+
+Fail-closed design: a check passes only if its query **completed** and returned **zero rows**. The query helper also records its own status in the same report, so a failed query blocks even if a check's own logic were wrong (verified by mutation testing).
+
+**Search limitation:** "all readable subscriptions" means those the signed-in account can read. A dependency in a subscription John can't read wouldn't be visible. In this personal lab that's not expected; record the subscription count the queries covered.
+
+## Step 2: execute (only after approval)
+
+```bash
+bash scripts/sprint0/teardown-ecdw.sh …same arguments… --execute --confirm-resource-group rg-hp-ecdw-scus-01
+```
+
+The script re-runs every safeguard in the same invocation (no gap between check and delete). It deletes only if all pass, then verifies `az group exists` = `false`. Exit 0 means verified; exit 1 means attempted but not verified. In that case, **don't delete individual resources**: investigate `errors/delete.stderr`.
+
+## Step 3: post-teardown checks (manual, read-only)
 
 | Check | Expected | Record |
 |---|---|---|
-| Resource group gone | `false` | Command output (sanitized) |
-| No ECDW-tagged resources anywhere in the subscription | Empty | Command output |
-| Network Watcher | Unchanged from the pre-deployment inventory | Note only |
-| Budget | RG-scoped budget removed with the group; confirm in Cost Management | Note |
-| Cost actuals | Cost Management, filtered on `project=harbor-and-pine-ecdw`. Charges can take 24–72 h to appear, so re-check on Dec 28–29. | Actual vs estimate |
-
-## Rollback / failure handling
-
-- If the delete fails (dependency, lock, or a resource still provisioning), **don't** delete individual resources outside the group. Re-run step 1, record the error, and retry once.
-- If a soft-deleted resource blocks a future redeploy with the same name (a storage account name can be recovered for a limited time), use a new globally unique name rather than purging.
+| No ECDW-tagged resources in the subscription | `az resource list --tag project=harbor-and-pine-ecdw --subscription <id>` is empty (allow a few minutes) | Output |
+| No orphaned role assignments at deleted ECDW scopes | `az role assignment list --all --subscription <id> --query "[?contains(scope,'rg-hp-ecdw')]"` is empty. If any remain, they are reported for approval; never deleted automatically. | Output |
+| Network Watcher | Unchanged from the pre-deployment inventory | Note |
+| Cost actuals | Cost Management for the sprint dates, by RG and for the whole subscription (Defender), re-checked Dec 28–29 because of billing latency | Actual vs `cost-model.json` planned scenario |

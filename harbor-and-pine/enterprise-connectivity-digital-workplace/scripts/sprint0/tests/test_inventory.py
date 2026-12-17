@@ -20,7 +20,7 @@ TENANT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 NAME = "sub-sandbox"
 COLLECTIONS = {"account", "cli-version", "mg-ancestry", "resource-groups", "resources", "locks", "vnets",
                "network-watchers", "private-dns", "policy-assignments", "policy-exemptions",
-               "defender-pricing", "my-role-assignments", "budgets"}
+               "defender-pricing", "my-role-assignments", "budgets", "policy-definitions"}
 
 
 @pytest.fixture
@@ -160,7 +160,7 @@ def test_failed_queries_are_listed_and_exit_code_is_3(stub, home):
     assert c["defender-pricing"]["detail"] == "output was not valid JSON"
     assert c["my-role-assignments"]["status"] == "failed"
     assert c["vnets"]["status"] == "ok"                 # failures don't stop later collections
-    assert "INCOMPLETE (4 of 14" in r.stdout
+    assert "INCOMPLETE (4 of 15" in r.stdout
 
 
 def test_sanitizer_flags_incomplete_inventory(stub, home, tmp_path):
@@ -268,3 +268,23 @@ def test_script_refuses_output_inside_repository(stub, home):
     assert not (repo / "inv").exists()
     # identity was checked, but no inventory command ran
     assert [a[:2] for a in calls(log)] == [["account", "show"]]
+
+
+# ------------------------------------------------------------------ R11: policy definitions collected read-only
+def test_policy_definitions_are_fetched_with_get_only(stub, home):
+    env, log = stub
+    out = home / "inv-defs"
+    assert run_inventory(env, out).returncode == 0
+    defs = json.loads((out / "policy-definitions.json").read_text())
+    assert defs["complete"] is True and len(defs["definitions"]) == 1
+    gets = [a for a in calls(log) if a[:1] == ["rest"] and "get" in a]
+    assert gets and all("policyDefinitions" in a[a.index("--url") + 1] for a in gets)
+    assert not any(a[:1] == ["rest"] and a[a.index("--method") + 1] not in ("get", "post") for a in calls(log))
+
+
+def test_policy_definition_failure_marks_inventory_incomplete(stub, home):
+    env, _ = stub
+    out = home / "inv-defs-fail"
+    r = run_inventory(env, out, scenario="policydef_fail")
+    assert r.returncode == 3
+    assert collection(out)["policy-definitions"]["status"] == "incomplete"
