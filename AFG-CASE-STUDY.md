@@ -1,7 +1,7 @@
-> **Historical AFG case study — preserved December 17, 2026.** The following is the previous portfolio README, retained to preserve its architecture narrative, scope decisions, and evidence links. Its status reflects the dated checkpoints in the original document; its older career pillars, product evaluations, and planned phases are not the current portfolio roadmap. See the [current portfolio index](README.md) and [portfolio roadmap](PORTFOLIO-ROADMAP.md). Canonical repository links have been normalized; the original phase identifiers and evidence are unchanged.
+> **Historical AFG case study — preserved December 17, 2026.** The following is the previous portfolio README, retained to preserve its architecture narrative, scope decisions, and evidence links. Its status reflects the dated checkpoints in the original document; its older career pillars, product evaluations, and planned phases are not the current portfolio roadmap. See the [current portfolio index](README.md) and [portfolio roadmap](PORTFOLIO-ROADMAP.md). The display title and canonical repository links have been normalized; the original phase identifiers and evidence are unchanged.
 
 ![Auburn Financial Group logo](copper-a-auburn-financial-logo.png)
-# AFG Enterprise Security Architecture Transformation
+# AFG — Enterprise Architecture Case Study
 
 **Azure-first cloud security architecture, implemented through DevSecOps and validated with focused AWS security scenarios.**
 
