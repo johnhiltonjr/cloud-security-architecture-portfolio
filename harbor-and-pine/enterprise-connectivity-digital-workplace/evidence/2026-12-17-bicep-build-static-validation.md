@@ -51,7 +51,17 @@ The skipped test is the live-prefix overlap test. It runs when `ECDW_EXISTING_PR
 Run the same commands on Beehive and paste the output below. The compiled template hash should match, given identical source and Bicep version; if it doesn't, record both and investigate.
 
 ```text
-(paste here)
+Beehive, John, 2026-12-17, commit 9c2269d
+Bicep CLI version 0.50.24 (5c5b830cbb)
+build exit 0; lint exit 0 (no diagnostics)
+compiled template sha256 e5f01d184d49c0abe446563d9e2e2359b80cd5d476eefb146b66b4421e57cb3d (matches Claude's workspace)
+PASS: hub      10.240.0.0/24 contains 10.240.0.0/26
+PASS: prod     10.240.1.0/24 contains 10.240.1.0/26
+PASS: nonprod  10.240.2.0/24 contains 10.240.2.0/26
+PASS: avd      10.240.3.0/24 contains 10.240.3.0/26
+PASS: four distinct candidate VNets and contained subnets.
+NOT VALIDATED: live IPAM, compiler, Azure scope, policy or connectivity.
+validate-plan exit 0
 ```
 
 ## Limitations
