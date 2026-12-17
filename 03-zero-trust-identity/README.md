@@ -1,4 +1,6 @@
-﻿# Phase 3 — Zero Trust Identity & Identity Governance
+# Phase 03 — Identity & Trust Architecture
+
+> **Portfolio direction (December 2026):** Future identity work is cross-cutting: Entra ID, workload identity, privileged access, and workforce trust. SailPoint specialization is retired from the active roadmap; the prior objectives and proposed evaluation below remain historical, not an active product commitment. See the [portfolio roadmap](../PORTFOLIO-ROADMAP.md).
 
 ## Objective
 
