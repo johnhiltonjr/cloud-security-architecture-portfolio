@@ -1,0 +1,42 @@
+{
+  "status": "illustrative-candidate-only",
+  "region": "southcentralus",
+  "networks": [
+    {
+      "role": "hub",
+      "environment": "connectivity",
+      "vnetName": "vnet-hp-hub-scus-01",
+      "nsgName": "nsg-hp-hub-scus-01",
+      "addressPrefix": "10.240.0.0/24",
+      "subnetName": "snet-hub-test",
+      "subnetPrefix": "10.240.0.0/26"
+    },
+    {
+      "role": "prod",
+      "environment": "simulated-production",
+      "vnetName": "vnet-hp-prod-scus-01",
+      "nsgName": "nsg-hp-prod-scus-01",
+      "addressPrefix": "10.240.1.0/24",
+      "subnetName": "snet-app",
+      "subnetPrefix": "10.240.1.0/26"
+    },
+    {
+      "role": "nonprod",
+      "environment": "nonproduction",
+      "vnetName": "vnet-hp-nonprod-scus-01",
+      "nsgName": "nsg-hp-nonprod-scus-01",
+      "addressPrefix": "10.240.2.0/24",
+      "subnetName": "snet-test",
+      "subnetPrefix": "10.240.2.0/26"
+    },
+    {
+      "role": "avd",
+      "environment": "digital-workplace",
+      "vnetName": "vnet-hp-avd-scus-01",
+      "nsgName": "nsg-hp-avd-scus-01",
+      "addressPrefix": "10.240.3.0/24",
+      "subnetName": "snet-avd-candidate",
+      "subnetPrefix": "10.240.3.0/26"
+    }
+  ]
+}
