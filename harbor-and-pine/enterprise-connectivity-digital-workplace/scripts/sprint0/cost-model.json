@@ -1,0 +1,52 @@
+{
+  "scenario": "Planned test window: two test VMs, one Blob private endpoint and one private DNS zone exist for 48 hours (Dec 21-22), then the resource group is deleted. Quantities are deliberately rounded up. Re-run with 'quantity' set to 730 hours to see the cost of a forgotten teardown.",
+  "items": [
+    {
+      "name": "Test VMs (2 x Standard_B2ats_v2 Linux, 48 h)",
+      "filter": "serviceName eq 'Virtual Machines' and armRegionName eq 'southcentralus' and armSkuName eq 'Standard_B2ats_v2'",
+      "exclude": {"productName": "Windows", "skuName": "Spot|Low Priority"},
+      "quantity": 96, "quantityUnit": "VM-hours"
+    },
+    {
+      "name": "OS disks (2 x Standard SSD E4, prorated 2 days of a month)",
+      "filter": "serviceName eq 'Storage' and armRegionName eq 'southcentralus' and skuName eq 'E4 LRS'",
+      "match": {"meterName": "^E4 LRS Disk$"},
+      "quantity": 0.14, "quantityUnit": "disk-months (2 x 2/30, rounded up)"
+    },
+    {
+      "name": "Defender for Servers Plan 2 on the 2 test VMs (subscription-level plan reported enabled)",
+      "filter": "serviceName eq 'Microsoft Defender for Cloud' and armRegionName eq 'southcentralus'",
+      "match": {"productName": "Servers", "meterName": "P2|Plan 2"},
+      "quantity": 96, "quantityUnit": "server-hours (verify unit in output)"
+    },
+    {
+      "name": "Blob private endpoint (48 h)",
+      "filter": "serviceName eq 'Virtual Network' and armRegionName eq 'southcentralus'",
+      "match": {"productName": "Private Link", "meterName": "Private Endpoint$|Standard Private Endpoint"},
+      "exclude": {"meterName": "Data Processed"},
+      "quantity": 48, "quantityUnit": "endpoint-hours"
+    },
+    {
+      "name": "Private DNS zone (privatelink.blob, prorated)",
+      "filter": "serviceName eq 'Azure DNS'",
+      "match": {"meterName": "Private Zone|Zone"},
+      "exclude": {"meterName": "Public|Query|Queries|Resolver|Over"},
+      "quantity": 0.07, "quantityUnit": "zone-months (2 of 30 days, rounded up)"
+    },
+    {
+      "name": "Storage account, Hot LRS blob data (test blobs well under 1 GB)",
+      "filter": "serviceName eq 'Storage' and armRegionName eq 'southcentralus' and skuName eq 'Hot LRS'",
+      "match": {"productName": "Blob Storage$|General Block Blob v2$", "meterName": "Hot LRS Data Stored"},
+      "quantity": 1, "quantityUnit": "GB-month (rounded up)"
+    }
+  ],
+  "excluded_and_why": {
+    "VNets, subnets, NSGs, route tables": "No hourly charge.",
+    "VNet peering data": "Per-GB both ends; test traffic is kilobytes. Private endpoint traffic from a peered VNet is billed as Private Link data, not peering (Azure Private Link pricing FAQ).",
+    "Private Link data processed": "Per-GB; test traffic is kilobytes.",
+    "DNS queries": "Per-million; test queries are a few dozen.",
+    "Defender for Storage": "Add an item if the inventory shows the StorageAccounts plan at Standard tier.",
+    "DNS Private Resolver, NVA, Bastion Basic": "Not in Sprint 1 scope (D-03, D-04). Price separately if approved.",
+    "Bastion Developer": "Listed as free on the Azure Bastion pricing page, but only in selected regions; confirm South Central US support before relying on it."
+  }
+}

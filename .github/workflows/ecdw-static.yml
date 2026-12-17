@@ -1,0 +1,87 @@
+# Harbor & Pine ECDW — static validation only.
+# No Azure login, no OIDC token, no deployment, no secrets. Read-only repository token.
+# Governing decision: PORTFOLIO-ROADMAP.md, Phase 1 amendment A6.
+name: ecdw-static
+
+on:
+  pull_request:
+    paths:
+      - "harbor-and-pine/enterprise-connectivity-digital-workplace/**"
+      - ".github/workflows/ecdw-static.yml"
+  push:
+    branches: [main, "feature/hp-ecdw-**", "sprint0/**"]
+    paths:
+      - "harbor-and-pine/enterprise-connectivity-digital-workplace/**"
+      - ".github/workflows/ecdw-static.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecdw-static-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ECDW_DIR: harbor-and-pine/enterprise-connectivity-digital-workplace/infrastructure
+  BICEP_VERSION: v0.50.24
+  # SHA-256 of bicep-linux-x64 v0.50.24 from github.com/Azure/bicep releases (recorded 2026-12-17).
+  BICEP_SHA256: 34ed5bae619f0f3ed2a131ea8b297a4a7236ca848ff31118a36732b52885a01f
+
+jobs:
+  static:
+    name: Bicep build, lint and plan tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Bicep CLI and verify checksum
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/bicep \
+            "https://github.com/Azure/bicep/releases/download/${BICEP_VERSION}/bicep-linux-x64"
+          echo "${BICEP_SHA256}  /tmp/bicep" | sha256sum --check
+          chmod +x /tmp/bicep
+          /tmp/bicep --version
+
+      - name: Build (compile) Bicep
+        working-directory: ${{ env.ECDW_DIR }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ecdw"
+          /tmp/bicep build main.bicep --outfile "$RUNNER_TEMP/ecdw/main.compiled.json"
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('resources:', [r['type'] for r in d['resources']])" \
+            "$RUNNER_TEMP/ecdw/main.compiled.json"
+
+      - name: Lint Bicep (any diagnostic fails the job)
+        working-directory: ${{ env.ECDW_DIR }}
+        run: |
+          set -euo pipefail
+          out="$(/tmp/bicep lint main.bicep 2>&1 || true)"
+          echo "$out"
+          test -z "$out"
+
+      - name: Offline network-plan tests
+        working-directory: ${{ env.ECDW_DIR }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check -q "pytest==9.1.1"
+          python3 validate-plan.py
+          python3 -m pytest -q tests
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "### ECDW static validation"
+            echo "- Bicep ${BICEP_VERSION} (checksum verified)"
+            echo "- Scope: compile, lint, offline addressing tests"
+            echo "- **Not validated here:** Azure what-if, policy, deployment, connectivity"
+          } >> "$GITHUB_STEP_SUMMARY"

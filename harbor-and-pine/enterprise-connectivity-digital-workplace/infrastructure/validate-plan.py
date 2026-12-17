@@ -1,29 +1,33 @@
-"""Offline candidate address validation. Does not contact Azure or validate live IPAM."""
+"""Offline candidate address validation. Does not contact Azure or validate live IPAM.
+
+Optional: pass a file of existing prefixes (one CIDR per line, e.g. from the
+sanitized sandbox inventory) to check the candidates against them.
+"""
+import sys
 from ipaddress import IPv4Network
-import json
 from pathlib import Path
 
-plan = json.loads(Path(__file__).with_name("network-plan.json").read_text())
-networks = plan["networks"]
+from network_plan import load_plan, overlaps_existing, validate
 
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
+plan = load_plan()
+errors = validate(plan)
+if errors:
+    for e in errors:
+        print(f"FAIL: {e}")
+    sys.exit(1)
 
-require(plan["region"] == "southcentralus", "Unexpected lab region")
-require(len(networks) == 4, "Expected exactly four networks")
-require({n["role"] for n in networks} == {"hub", "prod", "nonprod", "avd"}, "Unexpected roles")
-require(len({n["vnetName"] for n in networks}) == 4, "Duplicate VNet name")
-require(len({n["nsgName"] for n in networks}) == 4, "Duplicate NSG name")
-seen = []
-for n in networks:
-    vnet = IPv4Network(n["addressPrefix"], strict=True)
-    subnet = IPv4Network(n["subnetPrefix"], strict=True)
-    require(vnet.subnet_of(IPv4Network("10.0.0.0/8")), f"Non-proposed private space: {vnet}")
-    require(subnet.subnet_of(vnet), f"Subnet outside VNet: {subnet}")
-    require(subnet.prefixlen <= 29, f"Subnet too small: {subnet}")
-    require(all(not vnet.overlaps(old) for old in seen), f"VNet overlap: {vnet}")
-    seen.append(vnet)
-    print(f"PASS: {n['role']:8} {vnet} contains {subnet}")
+for n in plan["networks"]:
+    print(f"PASS: {n['role']:8} {IPv4Network(n['addressPrefix'])} contains {IPv4Network(n['subnetPrefix'])}")
 print("PASS: four distinct candidate VNets and contained subnets.")
-print("NOT VALIDATED: live IPAM, compiler, Azure scope, policy or connectivity.")
+
+if len(sys.argv) > 1:
+    existing = [l.strip() for l in Path(sys.argv[1]).read_text().splitlines() if l.strip() and not l.startswith("#")]
+    hits = overlaps_existing(plan, existing)
+    for h in hits:
+        print(f"FAIL: {h}")
+    if hits:
+        sys.exit(1)
+    print(f"PASS: no overlap with {len(existing)} existing prefixes from {sys.argv[1]}.")
+    print("NOT VALIDATED: compiler, Azure scope, policy or connectivity.")
+else:
+    print("NOT VALIDATED: live IPAM, compiler, Azure scope, policy or connectivity.")
