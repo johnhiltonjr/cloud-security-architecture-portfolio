@@ -6,6 +6,8 @@
 
 My portfolio demonstrates how I translate business requirements and security risks into defensible architecture decisions, secure cloud platform capabilities, measurable controls, and sustainable operating practices. Microsoft Azure is my primary implementation platform, complemented by focused AWS security scenarios.
 
+> **Start here:** [Harbor & Pine program index](harbor-and-pine/README.md) · [Architecture decision index](harbor-and-pine/program-governance/adr-index.md) · [Auburn Financial Group reference index](references/auburn-financial-group/README.md) · [Professional development](professional-development/README.md)
+
 > **Portfolio direction (December 2026):** Harbor & Pine Insurance is the primary fictional enterprise modernization program. Auburn Financial Group (AFG) remains a historical architecture case study with its existing designs, implementation records and validation evidence preserved.
 
 ## Three professional pillars

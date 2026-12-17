@@ -20,10 +20,24 @@
 | Tag → commit | `refs/tags/v0.50.24` → `5c5b830cbb893cb3060c72c0a5e70554a992ba12` (`git ls-remote https://github.com/Azure/bicep`) |
 | Binary self-report | `Bicep CLI version 0.50.24 (5c5b830cbb)`, matching the tag commit |
 | SHA-256 of two independent downloads from the release URL | `34ed5bae619f0f3ed2a131ea8b297a4a7236ca848ff31118a36732b52885a01f` (identical) |
-| Published release-asset digest | **Not verified from Claude's workspace.** The GitHub API, the release page and `downloads.bicep.azure.com` are blocked there. **John: run `verify-upstream-pins.sh` on Beehive** (uses `gh release view … --json assets`) and record the result below. |
+| Published release-asset digest | **Verified on Beehive, December 17, 2026.** G2 follow-up `49ff494` uses `gh api` to retrieve the published digest. Verification exited 0. |
 
 ```text
-(paste verify-upstream-pins.sh output from Beehive here)
+== GitHub Actions
+OK    actions/checkout v5.1.0 = fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+== Bicep
+OK    bicep-linux-x64 v0.50.24: pin = published release digest
+OK    downloaded binary sha256 = pin
+OK    binary reports commit 5c5b830cbb = tag v0.50.24
+== Python (PyPI)
+OK    iniconfig==2.3.1 (iniconfig-2.3.1-py3-none-any.whl)
+OK    packaging==26.4 (packaging-26.4-py3-none-any.whl)
+OK    pluggy==1.7.0 (pluggy-1.7.0-py3-none-any.whl)
+OK    pygments==2.21.0 (pygments-2.21.0-py3-none-any.whl)
+OK    pytest==9.1.1 (pytest-9.1.1-py3-none-any.whl)
+
+All pins verified against upstream.
+exit 0
 ```
 
 ## Python test dependencies (`requirements-ci.txt`, installed with `--require-hashes --no-deps --only-binary=:all:`)

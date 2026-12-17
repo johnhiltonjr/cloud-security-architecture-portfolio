@@ -45,3 +45,8 @@ Thumbs.db
 
 # Local README backup
 /README.backup.md
+
+# Python caches and test artefacts (added for ECDW Sprint 0 tooling)
+__pycache__/
+*.py[cod]
+.pytest_cache/

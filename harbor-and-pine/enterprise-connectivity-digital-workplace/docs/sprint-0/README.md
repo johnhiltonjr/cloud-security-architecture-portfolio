@@ -1,6 +1,6 @@
 # ECDW Sprint 0 — readiness package (Dec 17–19, 2026)
 
-Status: prepared by Claude; revised after governance review findings ECDW-R01..R19. **Not yet executed against Azure.** Everything here is read-only or offline. Nothing in this folder creates, changes or deletes Azure resources, and nothing changes the Azure CLI default subscription.
+Status (Dec 17, closeout): read-only steps executed on Beehive at `2e4035d`. G1 **accepted with conditions** by John (Dec 17): baseline `2e4035d` approved for Sprint 1 offline engineering only. G2, G3, G4 (overlap), G5, G6 and G7 passed. Before deployment: the G4 public summary and the G8 decisions. Not yet demonstrated: policy enforcement, least-privilege deployment, live connectivity. See [g1-acceptance-record.md](g1-acceptance-record.md) and [decision-register.md](decision-register.md). **No Azure resource has been created, changed or deleted.** Nothing in this folder creates, changes or deletes Azure resources, and nothing changes the Azure CLI default subscription.
 
 ## Run on Beehive, in this order
 
@@ -49,15 +49,18 @@ The job summary reports each step's actual outcome, and the checksum line comes 
 | [network-acceptance-and-test-approach.md](network-acceptance-and-test-approach.md) | Acceptance criteria, tests NTC-01..11 |
 | [teardown-runbook.md](teardown-runbook.md) | RB-01: fail-closed teardown with `teardown-ecdw.sh` (R09, R14) |
 | [remediation-register.md](remediation-register.md) | R01–R19 findings, fixes and evidence |
+| [decision-register.md](decision-register.md) | G8: D-01..D-06, R13 management path, R07 rights, RG and budget |
+| [g1-acceptance-record.md](g1-acceptance-record.md) | G1: formal acceptance record for John's signature |
 
 ## Sprint 1 go/no-go (all must be true before any deployment)
 
-- [ ] Step 0 shows all pins verified (including the Bicep published digest)
-- [ ] GitHub Actions `ecdw-static` green on the pushed review branch (G3)
-- [ ] Steps 1–5 done; the inventory verdict is **COMPLETE**, or every failed collection is explained and accepted by John
-- [ ] Management-group placement and Defender plans recorded; policy applicability COMPLETE (step 6) or NEEDS REVIEW rows explained
-- [ ] Management path decided (R13: serial console baseline, or Bastion Basic alternative approved)
+- [x] Step 0 shows all pins verified (including the Bicep published digest). G2, Dec 17
+- [x] GitHub Actions `ecdw-static` green on the pushed review branch (G3: run 50167599420, `2e4035d`, Dec 17)
+- [ ] Steps 1–5 done (inventory **COMPLETE** Dec 17; G4 public summary still to generate); the inventory verdict is **COMPLETE**, or every failed collection is explained and accepted by John
+- [x] Management-group placement and Defender plans recorded; policy applicability COMPLETE (step 6). G5, Dec 17: 0 enforcing, 36 audit rows on planned types
+- [ ] Management path decided (D-05 / R13: serial console baseline, or Bastion Basic alternative approved)
 - [ ] Separated role assignments (R07) created with approval, or the use of broader existing rights recorded
-- [ ] No candidate overlap with live prefixes
-- [ ] RG design approved; cost ceiling approved and the estimate within it
-- [ ] Decisions D-01..D-06 recorded; John's written approval for the deployment window
+- [x] No candidate overlap with live prefixes. G4, Dec 17
+- [ ] RG design approved (G8); [x] cost ceiling approved ($25 / $100) and the estimate within it ($3.83 / $58.32, G6, Dec 17)
+- [x] Teardown dry run blocked only on `rg-ownership` before deployment. G7, Dec 17
+- [ ] Decisions D-01..D-06 recorded (G8); John's written approval for the deployment window
