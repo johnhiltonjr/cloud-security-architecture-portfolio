@@ -25,7 +25,7 @@ Harbor & Pine is a fictional insurer with roughly 1,200 employees, a Microsoft-c
 | Project | Objective | Status |
 |---|---|---|
 | [Cloud Governance & Platform Security — Azure + AWS](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab) | Implement preventive and detective controls, policy-as-code, secure pipelines, remediation and cross-cloud governance | Active; see [project status](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab/blob/main/docs/project-status.md) for dated evidence and remaining work |
-| Enterprise Connectivity & Digital Workplace | Design and validate secure corporate laptop, BYOD and AVD access, hub-and-spoke networking, hybrid DNS, private connectivity and network inspection | Planned Bicep implementation and architecture validation sprint, December 20–26, 2026 |
+| [Enterprise Connectivity & Digital Workplace](harbor-and-pine/enterprise-connectivity-digital-workplace/README.md) | Design and validate secure corporate laptop, BYOD and AVD access, hub-and-spoke networking, hybrid DNS, private connectivity and network inspection | Planned Bicep implementation and architecture validation sprint, December 20–26, 2026 |
 | Data Security & Information Protection | Translate information protection requirements into cloud and SaaS architecture, classification, DLP and validated data controls | Planned |
 | Technology Strategy, Governance & Operations | Establish design assurance, ownership, risk decisions, service reliability, operational readiness and cost accountability | Cross-project; evidence developed as the workstreams mature |
 
