@@ -1,4 +1,6 @@
-﻿# Phase 2 — Cloud Governance
+# Phase 02 — Governance & Security Guardrails
+
+> **Portfolio direction (December 2026):** Retained as historical AFG governance and representative control evidence. Future governance engineering is consolidated in [Cloud Governance & Platform Security](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab). See the [portfolio roadmap](../PORTFOLIO-ROADMAP.md).
 
 ## Objective
 
