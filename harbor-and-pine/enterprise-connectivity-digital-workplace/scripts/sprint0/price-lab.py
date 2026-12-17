@@ -93,6 +93,29 @@ def parse_unit(unit: str) -> tuple[float, str]:
     return qty, base
 
 
+def meter_unit(item: dict, meter: dict) -> tuple[float, str]:
+    """Parse the meter's unit, applying the item's documented unitInterpretation only on an exact match.
+
+    Some meters publish a bare count ('1') whose billing period is stated only on the pricing
+    page. unitInterpretation {"apiUnit": "1", "means": "Month", "meter": {field: exact value},
+    "source": "..."} maps that exact string, and only for a meter whose listed fields all match
+    exactly. Any other unit or meter is parsed and validated normally.
+    """
+    raw = (meter.get("unitOfMeasure") or "").strip()
+    if interpretation_applies(item, meter):
+        return 1.0, item["unitInterpretation"]["means"]
+    return parse_unit(raw)
+
+
+def interpretation_applies(item: dict, meter: dict) -> bool:
+    """True only for the exact API unit AND a meter whose fields all equal the verified meter's."""
+    ui = item.get("unitInterpretation")
+    if not ui or (meter.get("unitOfMeasure") or "").strip() != ui["apiUnit"]:
+        return False
+    when = ui.get("meter") or {}
+    return bool(when) and all(str(meter.get(k, "")) == v for k, v in when.items())
+
+
 def _parse_date(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
@@ -137,7 +160,7 @@ def select_meter(item: dict, rows: list[dict], now: datetime) -> tuple[dict | No
         return None, problems, cand
     meter = cand[0]
     try:
-        _, base = parse_unit(meter.get("unitOfMeasure", ""))
+        _, base = meter_unit(item, meter)
         if base not in expected_units(item):
             problems.append(f"unit {meter.get('unitOfMeasure')!r} is not per {' or '.join(expected_units(item))}")
     except PricingError as exc:
@@ -177,8 +200,8 @@ def quantity(item: dict, hours: float, unit: str | None = None, scenario: str | 
     raise PricingError(f"no quantity rule for unit {unit}")
 
 
-def unit_price(meter: dict) -> float:
-    per, _ = parse_unit(meter["unitOfMeasure"])
+def unit_price(meter: dict, item: dict | None = None) -> float:
+    per, _ = meter_unit(item or {}, meter)
     return float(meter["retailPrice"]) / per
 
 
@@ -290,8 +313,11 @@ def estimate(model: dict, now: datetime, fetcher=fetch, defender_path: str | Non
         if meter is None:
             result["complete"] = False
             continue
-        p = unit_price(meter)
-        _, base = parse_unit(meter["unitOfMeasure"])
+        p = unit_price(meter, item)
+        _, base = meter_unit(item, meter)
+        if interpretation_applies(item, meter):
+            entry["unitNote"] = (f"API unit {item['unitInterpretation']['apiUnit']!r} read as per "
+                                 f"{item['unitInterpretation']['means']} ({item['unitInterpretation']['source']})")
         entry["expectedUnit"] = base
         entry["meter"] = {k: meter.get(k) for k in ("productName", "skuName", "meterName", "meterId", "retailPrice",
                                                      "unitOfMeasure", "effectiveStartDate", "armRegionName", "location")}
@@ -329,7 +355,8 @@ def render(result: dict, ceiling: float, forgotten_ceiling: float | None) -> str
             where = m.get("armRegionName") or m.get("location") or "no region"
             meter = f"{m['productName']} / {m['meterName']} [{where}] ({m['unitOfMeasure']}, {m['effectiveStartDate'][:10]})"
             cells = [f"{i['costs'][k]['quantity']:.3g} {i['expectedUnit']} / {i['costs'][k]['cost']:.2f}" for k in keys]
-            lines.append(f"| {i['name']} | {meter} | {i['unitPrice']:.5f} | " + " | ".join(cells) + " | ok |")
+            status = "ok" + (f"; {i['unitNote']}" if i.get("unitNote") else "")
+            lines.append(f"| {i['name']} | {meter} | {i['unitPrice']:.5f} | " + " | ".join(cells) + f" | {status} |")
         else:
             lines.append(f"| {i['name']} | — | — | " + " | ".join("—" for _ in keys) + f" | **INCOMPLETE**: {'; '.join(i['problems'])} |")
     lines.append("")

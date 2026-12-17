@@ -292,12 +292,14 @@ def committed_rows():
         row(n, p, "1 Hour", productName="Microsoft Defender for Servers") for n, p in
         (("Standard P2 Trial", 0), ("Standard P2 Node", 0.02), ("Standard P2 Node - MDATP Benefit", 0.0137))]
     rows[f["Blob private endpoint"]] = [
-        row("Standard Private Endpoint", 0.01, "1 Hour", productName="Virtual Network Private Link"),
+        row("Standard Private Endpoint", 0.01, "1 Hour", productName="Virtual Network Private Link",
+            armRegionName="Global", location="Global", meterId="pe-global"),
         row("Standard Private Endpoint", 0.0125, "1 Hour", productName="Virtual Network Private Link",
             armRegionName="usgovtexas", location="US Gov TX", meterId="gov"),
         row("Standard Data Processed - Ingress", 0.01, "1 GB", productName="Virtual Network Private Link", meterId="in")]
     rows[f["Private DNS zone"]] = [
-        row("Private Zone", 0.5, "1/Month", productName="Azure DNS", armRegionName="", location="Zone 1", meterId="z1"),
+        row("Private Zone", 0.5, "1", productName="Azure DNS", skuName="Private", serviceName="Azure DNS",
+            armRegionName="", location="Zone 1", meterId="z1"),
         row("Private Zone", 0.63, "1/Month", productName="Azure DNS", armRegionName="", location="US Gov Zone 1", meterId="g1"),
         row("Private Zones Over 25", 0.1, "1/Month", productName="Azure DNS", armRegionName="", location="Zone 1", meterId="o")]
     rows[f["Storage account, Hot LRS blob data"]] = [row("Hot LRS Data Stored", 0.0184, "1 GB/Month",
@@ -321,7 +323,7 @@ def test_committed_model_selects_intended_meters(tmp_path):
     got = {i["name"].split(" (")[0]: i.get("meter", {}) for i in r["items"]}
     assert got["Test VMs"]["productName"] == "Virtual Machines Basv2 Series"
     assert got["Defender for Servers Plan 2 on the 2 test VMs"]["meterName"] == "Standard P2 Node"
-    assert got["Blob private endpoint"]["armRegionName"] == "southcentralus"
+    assert got["Blob private endpoint"]["armRegionName"] == "Global"        # as seen on Beehive: no regional meter
     assert got["Private DNS zone"]["location"] == "Zone 1" and got["Private DNS zone"]["retailPrice"] == 0.5
     assert got["Defender for Storage on the test storage account"]["meterName"] == "Standard Storage Account"
     assert got["Defender for Storage malware scanning on upload"]["meterName"] == "Malware Scanning"
@@ -334,3 +336,48 @@ def test_committed_model_blocks_when_cspm_is_on_and_unpriced(tmp_path):
                                  {"name": "CloudPosture", "pricingTier": "Standard"}])
     code, text, _ = run(tmp_path, rows=committed_rows(), model=model, args=("--ceiling", "100", "--defender-pricing", f))
     assert code == 3 and "CloudPosture is Standard" in text
+
+
+# ---------------- G6 follow-up: Azure DNS publishes unitOfMeasure '1' (seen on Beehive 2026-12-17)
+DNS_METER = {"serviceName": "Azure DNS", "productName": "Azure DNS", "skuName": "Private",
+             "meterName": "Private Zone", "location": "Zone 1", "type": "Consumption"}
+UI_MODEL = {"scenarios": MODEL["scenarios"], "items": [{"name": "dns", "filter": "d", "expectedUnit": "Month",
+            "unitInterpretation": {"apiUnit": "1", "means": "Month", "meter": DNS_METER, "source": "pricing page"}}]}
+
+
+def dns_row(unit="1", **over):
+    kw = {k: v for k, v in DNS_METER.items() if k not in ("meterName", "type")}
+    kw.update(armRegionName="")
+    kw.update(over)
+    return row(over.pop("meterName", "Private Zone"), 0.5, unit, **kw)
+
+
+def test_verified_dns_meter_with_unit_1_is_priced_per_month(tmp_path):
+    code, text, r = run(tmp_path, rows={"d": [dns_row()]}, model=UI_MODEL)
+    assert code == 0 and r["items"][0]["costs"]["forgotten"]["cost"] == 0.5
+    assert r["items"][0]["costs"]["planned"]["quantity"] == pytest.approx(48 / 730)
+    assert "read as per Month" in text
+
+
+@pytest.mark.parametrize("over", [{"meterName": "Private Zones"}, {"skuName": "Public"}, {"location": "US Gov Zone 1"},
+                                  {"productName": "Azure DNS Private Resolver"}, {"serviceName": "Other"}])
+def test_unit_1_on_any_other_meter_is_rejected(tmp_path, over):
+    code, text, _ = run(tmp_path, rows={"d": [dns_row(**over)]}, model=UI_MODEL)
+    assert code == 3 and "is not per Month" in text
+
+
+@pytest.mark.parametrize("unit", ["10", "1 Hour", "1 Count", " 1/Day"])
+def test_other_units_on_the_verified_meter_are_still_validated(tmp_path, unit):
+    assert run(tmp_path, rows={"d": [dns_row(unit)]}, model=UI_MODEL)[0] == 3
+
+
+def test_unit_1_without_an_interpretation_is_rejected(tmp_path):
+    model = {"scenarios": MODEL["scenarios"], "items": [{"name": "x", "filter": "d", "expectedUnit": "Month"}]}
+    code, text, _ = run(tmp_path, rows={"d": [dns_row()]}, model=model)
+    assert code == 3 and "is not per Month" in text
+
+
+def test_interpretation_without_meter_binding_never_applies(tmp_path):
+    model = json.loads(json.dumps(UI_MODEL))
+    del model["items"][0]["unitInterpretation"]["meter"]
+    assert run(tmp_path, rows={"d": [dns_row()]}, model=model)[0] == 3

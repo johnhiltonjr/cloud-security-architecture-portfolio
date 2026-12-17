@@ -90,7 +90,20 @@
       },
       "expectedUnit": "Month",
       "count": 1,
-      "why": "Azure DNS bills by billing zone, not region. South Central US is in Zone 1 (North America and Europe); Azure Government zones are excluded. The unit must be per month; Microsoft pro-rates daily, so 48 h is 48/730 of a month."
+      "why": "Azure DNS bills by billing zone, not region. South Central US is in Zone 1 (North America and Europe); Azure Government zones are excluded. The unit must be per month; Microsoft pro-rates daily, so 48 h is 48/730 of a month. The API lists this meter with unitOfMeasure '1'. Only that exact unit on the exact verified meter (service, product, SKU, meter name, Zone 1, Consumption) is read as per month; any other meter or unit is validated normally.",
+      "unitInterpretation": {
+        "apiUnit": "1",
+        "means": "Month",
+        "meter": {
+          "serviceName": "Azure DNS",
+          "productName": "Azure DNS",
+          "skuName": "Private",
+          "meterName": "Private Zone",
+          "location": "Zone 1",
+          "type": "Consumption"
+        },
+        "source": "https://azure.microsoft.com/en-us/pricing/details/dns/ (per hosted zone per month, partial months pro-rated daily); Retail Prices API on Beehive 2026-12-17: Zone 1 Private Zone $0.50, unitOfMeasure '1'"
+      }
     },
     {
       "name": "Storage account, Hot LRS blob data (test blob; billed as 1 GB-month minimum assumption)",
