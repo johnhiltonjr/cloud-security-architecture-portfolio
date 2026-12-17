@@ -19,9 +19,9 @@
 |---|---|---|---|
 | G1 | Independent review of the diffs and tests | **This record.** John reviewed each bundle's diff; `git diff --check` clean; Beehive tests **158 passed** at `2e4035d` | John's review notes; Beehive test runs |
 | G2 | Upstream pins verified, including the Bicep published digest | **Passed**: exit 0, "All pins verified against upstream" | `evidence/2026-12-17-upstream-pin-verification.md` (Beehive output to be pasted) |
-| G3 | `ecdw-static` green on GitHub | **Open**: needs John's push authorization for `review/sprint0-closeout` | GitHub Actions run URL |
+| G3 | `ecdw-static` green on GitHub | **Running**: John pushed `review/g6-pricing` (`2e4035d`), run 50167599420. Result to be recorded. The closeout commit is documentation only. | GitHub Actions run URL |
 | G4 | Inventory COMPLETE; no candidate overlap with live prefixes | **Passed**: 15/15 collections; `validate-plan.py` against 4 private prefixes, no overlap; overlap test runs on Beehive (not skipped). **Open sub-item:** `--public` summary into `evidence/sandbox-inventory/` | Private inventory; public summary to be generated |
-| G5 | Policy applicability COMPLETE or NEEDS_REVIEW explained | **Exit 0 (COMPLETE)**; Summary and Result lines to be pasted and reviewed | `evidence/2026-12-17-g5-policy-applicability.md` |
+| G5 | Policy applicability COMPLETE or NEEDS_REVIEW explained | **Passed**: exit 0; 3 assignments, 212 rows (AUDIT 197, DISABLED 13, OUT_OF_SCOPE 2); **0 enforcing**; 0 NEEDS_REVIEW | `evidence/2026-12-17-g5-policy-applicability.md` |
 | G6 | Pricing exit 0 within the approved ceilings | **Passed**: $3.83 / $25 planned; $58.32 / $100 forgotten | `evidence/2026-12-17-g6-cost-estimate.md` |
 | G7 | Pre-deployment teardown dry run blocks only on `rg-ownership` | **Passed**: exit 4, only `rg-ownership` blocked, all dependency queries completed | `evidence/2026-12-17-g7-predeployment-teardown-dry-run.md` |
 | G8 | Decisions recorded | **Prepared**; awaiting John's decisions (D-02 already approved) | `docs/sprint-0/decision-register.md` |
@@ -43,7 +43,7 @@
 ## 4. Conditions attached to acceptance
 
 1. Nothing in this repository contains real network ranges, subscription or tenant identifiers, raw inventory, or the private policy report. Disclosure scan at the closeout commit: clean (see the closeout report).
-2. G3, the G4 public summary, the G5 lines and the G8 decisions are completed **before** Monday's deployment request.
+2. G3, the G4 public summary and the G8 decisions are completed **before** Monday's deployment request.
 3. Sunday (Dec 20) is offline engineering only. Deployment needs a separate written approval after `what-if`.
 
 ## 5. Approval

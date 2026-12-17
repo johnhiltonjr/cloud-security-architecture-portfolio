@@ -1,6 +1,6 @@
 # ECDW Sprint 0 — readiness package (Dec 17–19, 2026)
 
-Status (Dec 17, closeout): read-only steps executed on Beehive at `2e4035d`. G2, G4 (overlap), G6 and G7 passed; G5 exited 0 (summary to paste); G1 prepared for signature; G3 and G8 open. See [g1-acceptance-record.md](g1-acceptance-record.md) and [decision-register.md](decision-register.md). **No Azure resource has been created, changed or deleted.** Nothing in this folder creates, changes or deletes Azure resources, and nothing changes the Azure CLI default subscription.
+Status (Dec 17, closeout): read-only steps executed on Beehive at `2e4035d`. G2, G4 (overlap), G6 and G7 passed; G5 passed (0 enforcing policies); G1 prepared for signature; G3 and G8 open. See [g1-acceptance-record.md](g1-acceptance-record.md) and [decision-register.md](decision-register.md). **No Azure resource has been created, changed or deleted.** Nothing in this folder creates, changes or deletes Azure resources, and nothing changes the Azure CLI default subscription.
 
 ## Run on Beehive, in this order
 
@@ -57,7 +57,7 @@ The job summary reports each step's actual outcome, and the checksum line comes 
 - [x] Step 0 shows all pins verified (including the Bicep published digest). G2, Dec 17
 - [ ] GitHub Actions `ecdw-static` green on the pushed review branch (G3)
 - [ ] Steps 1–5 done (inventory **COMPLETE** Dec 17; G4 public summary still to generate); the inventory verdict is **COMPLETE**, or every failed collection is explained and accepted by John
-- [ ] Management-group placement and Defender plans recorded; policy applicability COMPLETE (step 6) or NEEDS REVIEW rows explained
+- [x] Management-group placement and Defender plans recorded; policy applicability COMPLETE (step 6). G5, Dec 17: 0 enforcing, 36 audit rows on planned types
 - [ ] Management path decided (D-05 / R13: serial console baseline, or Bastion Basic alternative approved)
 - [ ] Separated role assignments (R07) created with approval, or the use of broader existing rights recorded
 - [x] No candidate overlap with live prefixes. G4, Dec 17
