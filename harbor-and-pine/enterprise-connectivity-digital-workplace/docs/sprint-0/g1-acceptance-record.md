@@ -19,7 +19,7 @@
 |---|---|---|---|
 | G1 | Independent review of the diffs and tests | **This record.** John reviewed each bundle's diff; `git diff --check` clean; Beehive tests **158 passed** at `2e4035d` | John's review notes; Beehive test runs |
 | G2 | Upstream pins verified, including the Bicep published digest | **Passed**: exit 0, "All pins verified against upstream" | `evidence/2026-12-17-upstream-pin-verification.md` (Beehive output to be pasted) |
-| G3 | `ecdw-static` green on GitHub | **Running**: John pushed `review/g6-pricing` (`2e4035d`), run 50167599420. Result to be recorded. The closeout commit is documentation only. | GitHub Actions run URL |
+| G3 | `ecdw-static` green on GitHub | **Passed**: run `50167599420` on `review/g6-pricing` at `2e4035d`, 59 s. The closeout commits change documentation and `.gitignore` only. | GitHub Actions run 50167599420 | GitHub Actions run URL |
 | G4 | Inventory COMPLETE; no candidate overlap with live prefixes | **Passed**: 15/15 collections; `validate-plan.py` against 4 private prefixes, no overlap; overlap test runs on Beehive (not skipped). **Open sub-item:** `--public` summary into `evidence/sandbox-inventory/` | Private inventory; public summary to be generated |
 | G5 | Policy applicability COMPLETE or NEEDS_REVIEW explained | **Passed**: exit 0; 3 assignments, 212 rows (AUDIT 197, DISABLED 13, OUT_OF_SCOPE 2); **0 enforcing**; 0 NEEDS_REVIEW | `evidence/2026-12-17-g5-policy-applicability.md` |
 | G6 | Pricing exit 0 within the approved ceilings | **Passed**: $3.83 / $25 planned; $58.32 / $100 forgotten | `evidence/2026-12-17-g6-cost-estimate.md` |
@@ -31,7 +31,7 @@
 | ID | Limitation | Status |
 |---|---|---|
 | L-1 | Bicep published digest | **Resolved** (G2 on Beehive) |
-| L-2 | Workflow not yet run on GitHub | Open → G3 |
+| L-2 | Workflow not yet run on GitHub | **Resolved** (G3 run 50167599420) |
 | L-3 | No dollar figures from Claude's workspace | **Resolved** (G6 on Beehive) |
 | L-4 | Policy analyzer is static | Accepted; enforcement evidence comes after deployment (R12) |
 | L-5 | Azure CLI and KQL exercised only against stubs | **Resolved for query execution** (G7). Detection is proved only after deployment. |
@@ -43,7 +43,7 @@
 ## 4. Conditions attached to acceptance
 
 1. Nothing in this repository contains real network ranges, subscription or tenant identifiers, raw inventory, or the private policy report. Disclosure scan at the closeout commit: clean (see the closeout report).
-2. G3, the G4 public summary and the G8 decisions are completed **before** Monday's deployment request.
+2. The G4 public summary and the G8 decisions are completed **before** Monday's deployment request.
 3. Sunday (Dec 20) is offline engineering only. Deployment needs a separate written approval after `what-if`.
 
 ## 5. Approval

@@ -1,6 +1,6 @@
 # ECDW Sprint 0 — readiness package (Dec 17–19, 2026)
 
-Status (Dec 17, closeout): read-only steps executed on Beehive at `2e4035d`. G2, G4 (overlap), G6 and G7 passed; G5 passed (0 enforcing policies); G1 prepared for signature; G3 and G8 open. See [g1-acceptance-record.md](g1-acceptance-record.md) and [decision-register.md](decision-register.md). **No Azure resource has been created, changed or deleted.** Nothing in this folder creates, changes or deletes Azure resources, and nothing changes the Azure CLI default subscription.
+Status (Dec 17, closeout): read-only steps executed on Beehive at `2e4035d`. G2, G3, G4 (overlap), G5, G6 and G7 passed; G1 and G8 prepared for John's approval. See [g1-acceptance-record.md](g1-acceptance-record.md) and [decision-register.md](decision-register.md). **No Azure resource has been created, changed or deleted.** Nothing in this folder creates, changes or deletes Azure resources, and nothing changes the Azure CLI default subscription.
 
 ## Run on Beehive, in this order
 
@@ -55,7 +55,7 @@ The job summary reports each step's actual outcome, and the checksum line comes 
 ## Sprint 1 go/no-go (all must be true before any deployment)
 
 - [x] Step 0 shows all pins verified (including the Bicep published digest). G2, Dec 17
-- [ ] GitHub Actions `ecdw-static` green on the pushed review branch (G3)
+- [x] GitHub Actions `ecdw-static` green on the pushed review branch (G3: run 50167599420, `2e4035d`, Dec 17)
 - [ ] Steps 1–5 done (inventory **COMPLETE** Dec 17; G4 public summary still to generate); the inventory verdict is **COMPLETE**, or every failed collection is explained and accepted by John
 - [x] Management-group placement and Defender plans recorded; policy applicability COMPLETE (step 6). G5, Dec 17: 0 enforcing, 36 audit rows on planned types
 - [ ] Management path decided (D-05 / R13: serial console baseline, or Bastion Basic alternative approved)
