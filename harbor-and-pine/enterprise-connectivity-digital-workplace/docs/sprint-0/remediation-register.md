@@ -37,11 +37,11 @@ Status key: **Closed–tested** = behaviour changed and covered by automated tes
 
 | ID | Limitation | Owner | Resolution path |
 |---|---|---|---|
-| L-1 | Bicep published asset digest not verified from Claude's workspace (blocked) | John | `verify-upstream-pins.sh` on Beehive; it fails closed until confirmed |
-| L-2 | The workflow hasn't run on GitHub-hosted runners (simulated step by step only) | John | Push the review branch after independent review |
-| L-3 | No dollar figures: the Retail Prices API is blocked from Claude's workspace | John | `price-lab.py … --ceiling <USD>` on Beehive; exit 0 required |
+| L-1 | Bicep published asset digest not verified from Claude's workspace (blocked) | John | `verify-upstream-pins.sh` on Beehive; it fails closed until confirmed **Resolved Dec 17 (G2 exit 0 on Beehive).** |
+| L-2 | The workflow hasn't run on GitHub-hosted runners (simulated step by step only) | John | Push the review branch after independent review Open → G3 on `review/sprint0-closeout`. |
+| L-3 | No dollar figures: the Retail Prices API is blocked from Claude's workspace | John | `price-lab.py … --ceiling <USD>` on Beehive; exit 0 required **Resolved Dec 17 (G6 exit 0 on Beehive).** |
 | L-4 | Policy analyzer is static: it doesn't evaluate policy conditions against resource properties; the resource-type hint is heuristic; complex effect expressions and resource selectors go to NEEDS_REVIEW | Claude/John | Review NEEDS_REVIEW rows; enforcement evidence comes from Policy Insights after deployment (R12) |
-| L-5 | All Azure CLI and Resource Graph behaviour in tests is stubbed; real output shapes and KQL haven't been exercised | John | **Pre-deployment teardown dry run** against the not-yet-created RG: expected to BLOCK only on `rg-ownership`; every dependency query must complete. That validates the KQL against the real service at no risk. |
+| L-5 | All Azure CLI and Resource Graph behaviour in tests is stubbed; real output shapes and KQL haven't been exercised | John | **Pre-deployment teardown dry run** against the not-yet-created RG: expected to BLOCK only on `rg-ownership`; every dependency query must complete. That validates the KQL against the real service at no risk. **Query execution resolved Dec 17 (G7: exit 4, only `rg-ownership` blocked, all queries completed). Detection is proved after deployment.** |
 | L-6 | Dependency search covers only subscriptions the signed-in account can read; Resource Graph can lag recent changes | John | Record subscription count; re-run the dry run immediately before execute (the script re-checks in the same run) |
 | L-7 | Serial console tests are interactive and need a console password; evidence is reviewed transcripts | John | Password generated and kept in the password manager; Bastion alternative if automation is required (approval) |
 | L-8 | Separated RBAC (R07) and the budget are approval-gated changes; if not made, Sprint 1 runs under existing broader rights | John | Record what was actually used |
