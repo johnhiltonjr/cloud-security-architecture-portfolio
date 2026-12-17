@@ -20,8 +20,26 @@ it is the first price tier, and its unitOfMeasure parses to the base unit the mo
 expects (for example '1 Hour', '1/Month', '1 GB/Month'). Multiplied units such as
 '100 Hours' or '10K' are normalised to a per-base-unit price.
 
+Meter selection (R16, G6 corrections):
+  - match / exclude: regular expressions on API fields, all must hold.
+  - regionPreference: ordered list of {field, pattern}. The first entry that any candidate
+    satisfies is used, so a regional meter wins over a zonal or global one. Two candidates
+    in the same entry are still ambiguous (exit 3).
+  - When nothing matches, the report lists the rows the filter returned ("near misses"),
+    with region and location, so the rule can be corrected from evidence.
+
+Defender for Cloud applicability (G6): an item with requiresDefenderPlan is priced only if
+the private inventory file passed with --defender-pricing shows that plan at Standard with
+the same subPlan (and the named extension enabled, if any). It is "not applicable" (zero
+cost) only when the plan is verifiably Free. It is INCOMPLETE when the file is missing,
+unreadable or has no such plan, and when a plan listed in defenderCoverage is Standard with
+a subPlan or billable extension that no item prices. Trial status is ignored on purpose:
+the estimate always uses the paid meter.
+
 Usage:
-  python3 price-lab.py cost-model.json --ceiling 25 [--forgotten-ceiling 200] [--json out.json]
+  python3 price-lab.py cost-model.json --ceiling 25 [--forgotten-ceiling 200]
+                       [--defender-pricing ~/ecdw-private/inventory-<stamp>/defender-pricing.json]
+                       [--json out.json]
 """
 from __future__ import annotations
 
@@ -89,6 +107,15 @@ def select_meter(item: dict, rows: list[dict], now: datetime) -> tuple[dict | No
     for field, pattern in item.get("exclude", {}).items():
         cand = [r for r in cand if not re.search(pattern, str(r.get(field, "")), re.I)]
     cand = [r for r in cand if float(r.get("tierMinimumUnits", 0) or 0) == 0]
+    prefs = item.get("regionPreference")
+    if prefs:
+        for pref in prefs:
+            tier = [r for r in cand if re.search(pref["pattern"], str(r.get(pref["field"], "")), re.I)]
+            if tier:
+                cand = tier
+                break
+        else:
+            cand = []
 
     effective, future = [], []
     for r in cand:
@@ -111,8 +138,8 @@ def select_meter(item: dict, rows: list[dict], now: datetime) -> tuple[dict | No
     meter = cand[0]
     try:
         _, base = parse_unit(meter.get("unitOfMeasure", ""))
-        if base != item["expectedUnit"]:
-            problems.append(f"unit {meter.get('unitOfMeasure')!r} is not per {item['expectedUnit']}")
+        if base not in expected_units(item):
+            problems.append(f"unit {meter.get('unitOfMeasure')!r} is not per {' or '.join(expected_units(item))}")
     except PricingError as exc:
         problems.append(str(exc))
     if problems:
@@ -120,10 +147,23 @@ def select_meter(item: dict, rows: list[dict], now: datetime) -> tuple[dict | No
     return meter, [], cand
 
 
-def quantity(item: dict, hours: float) -> float:
-    """Units of item['expectedUnit'] consumed during a lifetime of `hours`."""
+def expected_units(item: dict) -> list[str]:
+    u = item["expectedUnit"]
+    return list(u) if isinstance(u, list) else [u]
+
+
+def quantity(item: dict, hours: float, unit: str | None = None, scenario: str | None = None) -> float:
+    """Units of `unit` (default: the item's expectedUnit) consumed during a lifetime of `hours`.
+
+    Items with "usage" give a fixed quantity per scenario in base units (for example GB scanned),
+    because metered usage does not scale with how long the resource exists.
+    """
     count = item.get("count", 1)
-    unit = item["expectedUnit"]
+    unit = unit or expected_units(item)[0]
+    if "usage" in item:
+        if scenario is None or scenario not in item["usage"]:
+            raise PricingError(f"no usage quantity for scenario {scenario!r}")
+        return float(item["usage"][scenario])
     if unit == "Hour":
         return count * hours
     if unit == "Month":
@@ -132,6 +172,8 @@ def quantity(item: dict, hours: float) -> float:
         return count * hours / 24
     if unit == "GB/Month":
         return item["gb"] * hours / 730
+    if unit in ("GB", "Unit"):
+        raise PricingError(f"unit {unit} needs a usage quantity per scenario")
     raise PricingError(f"no quantity rule for unit {unit}")
 
 
@@ -140,29 +182,133 @@ def unit_price(meter: dict) -> float:
     return float(meter["retailPrice"]) / per
 
 
-def estimate(model: dict, now: datetime, fetcher=fetch) -> dict:
+CAND_KEYS = ("productName", "skuName", "meterName", "retailPrice", "unitOfMeasure", "effectiveStartDate",
+             "armRegionName", "location")
+
+
+def load_defender(path: str | None) -> tuple[dict | None, str | None]:
+    """Read `az security pricing list` output. Returns ({name: plan}, error)."""
+    if not path:
+        return None, "Defender plan state not verified (pass --defender-pricing from the private inventory)"
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        return None, f"cannot read Defender pricing inventory: {exc.__class__.__name__}"
+    rows = data.get("value", data) if isinstance(data, dict) else data
+    if not isinstance(rows, list) or not all(isinstance(r, dict) and r.get("name") for r in rows):
+        return None, "Defender pricing inventory has an unexpected shape"
+    return {r["name"]: r for r in rows}, None
+
+
+def _enabled_extensions(plan: dict) -> set[str]:
+    return {e.get("name") for e in plan.get("extensions") or []
+            if str(e.get("isEnabled")).lower() == "true"}
+
+
+def applicability(req: dict, plans: dict | None, err: str | None) -> tuple[str, str]:
+    """('price' | 'na' | 'unknown', reason)."""
+    if plans is None:
+        return "unknown", err or "Defender plan state not verified"
+    plan = plans.get(req["name"])
+    if plan is None:
+        return "unknown", f"plan {req['name']} not in the Defender pricing inventory"
+    tier = plan.get("pricingTier")
+    if tier == "Free":
+        return "na", f"{req['name']} is Free"
+    if tier != "Standard":
+        return "unknown", f"{req['name']} has unexpected pricingTier {tier!r}"
+    if "subPlan" in req and plan.get("subPlan") != req["subPlan"]:
+        return "na", f"{req['name']} subPlan is {plan.get('subPlan')}, item is for {req['subPlan']}"
+    if "extension" in req and req["extension"] not in _enabled_extensions(plan):
+        return "na", f"{req['name']} extension {req['extension']} is not enabled"
+    return "price", f"{req['name']} Standard" + (f"/{plan.get('subPlan')}" if plan.get("subPlan") else "") + \
+        (f" + {req['extension']}" if "extension" in req else "")
+
+
+def coverage_problems(model: dict, plans: dict | None) -> list[str]:
+    """Standard plans the lab's resources trigger, but that no applicable item prices."""
+    cov = model.get("defenderCoverage", {})
+    if not cov or plans is None:
+        return []
+    out = []
+    for name, spec in cov.items():
+        plan = plans.get(name)
+        if plan is None:
+            out.append(f"Defender plan {name} ({spec['reason']}) is missing from the inventory")
+            continue
+        if plan.get("pricingTier") != "Standard":
+            continue
+        items = [i for i in model["items"] if i.get("requiresDefenderPlan", {}).get("name") == name]
+        base = [i for i in items if "extension" not in i["requiresDefenderPlan"]
+                and applicability(i["requiresDefenderPlan"], plans, None)[0] == "price"]
+        if not base:
+            out.append(f"Defender plan {name} is Standard (subPlan {plan.get('subPlan')}) and {spec['reason']}, "
+                       "but no cost item prices it")
+        for ext in sorted(_enabled_extensions(plan) & set(spec.get("billableExtensions", []))):
+            if not any(i["requiresDefenderPlan"].get("extension") == ext
+                       and applicability(i["requiresDefenderPlan"], plans, None)[0] == "price" for i in items):
+                out.append(f"Defender plan {name} has billable extension {ext} enabled, but no cost item prices it")
+    return out
+
+
+def estimate(model: dict, now: datetime, fetcher=fetch, defender_path: str | None = None) -> dict:
     scenarios = model["scenarios"]
     result = {"retrieved": now.isoformat(timespec="seconds"), "scenarios": scenarios, "items": [], "complete": True}
+    plans, derr = load_defender(defender_path) if any("requiresDefenderPlan" in i for i in model["items"]) \
+        or model.get("defenderCoverage") else (None, None)
+    if plans is not None:
+        result["defenderPlans"] = {n: {k: p.get(k) for k in ("pricingTier", "subPlan")} |
+                                   {"extensionsEnabled": sorted(_enabled_extensions(p))}
+                                   for n, p in plans.items() if n in model.get("defenderCoverage", {})}
     for item in model["items"]:
-        entry = {"name": item["name"], "expectedUnit": item["expectedUnit"], "problems": [], "costs": {}}
+        entry = {"name": item["name"], "expectedUnit": " or ".join(expected_units(item)), "problems": [], "costs": {}}
+        result["items"].append(entry)
+        if "requiresDefenderPlan" in item:
+            state, why = applicability(item["requiresDefenderPlan"], plans, derr)
+            entry["applicability"] = why
+            if state == "na":
+                entry["notApplicable"] = True
+                entry["costs"] = {k: {"quantity": 0, "cost": 0.0} for k in scenarios}
+                continue
+            if state == "unknown":
+                entry["problems"] = [why]
+                entry["candidates"] = []
+                result["complete"] = False
+                continue
+        rows: list[dict] = []
         try:
-            meter, problems, cands = select_meter(item, fetcher(item["filter"]), now)
+            rows = fetcher(item["filter"])
+            meter, problems, cands = select_meter(item, rows, now)
         except PricingError as exc:
             meter, problems, cands = None, [str(exc)], []
         entry["problems"] = problems
-        entry["candidates"] = [{k: c.get(k) for k in ("productName", "skuName", "meterName", "retailPrice",
-                                                      "unitOfMeasure", "effectiveStartDate")} for c in cands[:8]]
+        entry["candidates"] = [{k: c.get(k) for k in CAND_KEYS} for c in cands[:8]]
+        if not cands:
+            entry["nearMisses"] = [{k: r.get(k) for k in CAND_KEYS} for r in rows
+                                   if r.get("type") == "Consumption"][:10]
         if meter is None:
             result["complete"] = False
-        else:
-            p = unit_price(meter)
-            entry["meter"] = {k: meter.get(k) for k in ("productName", "skuName", "meterName", "meterId", "retailPrice",
-                                                         "unitOfMeasure", "effectiveStartDate", "armRegionName")}
-            entry["unitPrice"] = p
+            continue
+        p = unit_price(meter)
+        _, base = parse_unit(meter["unitOfMeasure"])
+        entry["expectedUnit"] = base
+        entry["meter"] = {k: meter.get(k) for k in ("productName", "skuName", "meterName", "meterId", "retailPrice",
+                                                     "unitOfMeasure", "effectiveStartDate", "armRegionName", "location")}
+        entry["unitPrice"] = p
+        try:
             for key, sc in scenarios.items():
-                q = quantity(item, sc["hours"])
+                q = quantity(item, sc["hours"], base, key)
                 entry["costs"][key] = {"quantity": q, "cost": round(p * q, 4)}
-        result["items"].append(entry)
+        except PricingError as exc:
+            entry.pop("meter")
+            entry["costs"] = {}
+            entry["problems"] = [str(exc)]
+            result["complete"] = False
+    for msg in coverage_problems(model, plans):
+        result["items"].append({"name": "Defender coverage check", "expectedUnit": "-", "problems": [msg],
+                                "costs": {}, "candidates": []})
+        result["complete"] = False
     result["totals"] = {key: round(sum(i["costs"].get(key, {}).get("cost", 0) for i in result["items"]), 2)
                         for key in scenarios}
     return result
@@ -176,26 +322,40 @@ def render(result: dict, ceiling: float, forgotten_ceiling: float | None) -> str
     lines.append("| Item | Meter (unit, effective from) | Price per base unit | " + " | ".join(f"{k} qty / USD" for k in keys) + " | Status |")
     lines.append("|---|---|---|" + "---|" * len(keys) + "---|")
     for i in result["items"]:
-        if "meter" in i:
+        if i.get("notApplicable"):
+            lines.append(f"| {i['name']} | — | — | " + " | ".join("0" for _ in keys) + f" | n/a: {i['applicability']} |")
+        elif "meter" in i:
             m = i["meter"]
-            meter = f"{m['productName']} / {m['meterName']} ({m['unitOfMeasure']}, {m['effectiveStartDate'][:10]})"
+            where = m.get("armRegionName") or m.get("location") or "no region"
+            meter = f"{m['productName']} / {m['meterName']} [{where}] ({m['unitOfMeasure']}, {m['effectiveStartDate'][:10]})"
             cells = [f"{i['costs'][k]['quantity']:.3g} {i['expectedUnit']} / {i['costs'][k]['cost']:.2f}" for k in keys]
             lines.append(f"| {i['name']} | {meter} | {i['unitPrice']:.5f} | " + " | ".join(cells) + " | ok |")
         else:
             lines.append(f"| {i['name']} | — | — | " + " | ".join("—" for _ in keys) + f" | **INCOMPLETE**: {'; '.join(i['problems'])} |")
     lines.append("")
+    if "defenderPlans" in result:
+        lines.append("Defender for Cloud plan state (private inventory; trial status ignored, paid meters used):")
+        lines += [f"- {n}: {p['pricingTier']}" + (f", subPlan {p['subPlan']}" if p.get("subPlan") else "") +
+                  (f", extensions enabled: {', '.join(p['extensionsEnabled'])}" if p["extensionsEnabled"] else "")
+                  for n, p in sorted(result["defenderPlans"].items())]
+        lines.append("")
     for k in keys:
         lines.append(f"**{k} total: ${result['totals'][k]:.2f}**" + ("" if result["complete"] else " (INCOMPLETE; not a valid estimate)"))
     lines.append("")
     lines.append(f"Ceiling for the planned scenario: ${ceiling:.2f}" + (f"; forgotten-teardown ceiling: ${forgotten_ceiling:.2f}" if forgotten_ceiling is not None else ""))
     lines.append(f"\n**Verdict: {result['verdict']}**")
-    bad = [i for i in result["items"] if "meter" not in i]
+    bad = [i for i in result["items"] if "meter" not in i and not i.get("notApplicable")]
     if bad:
         lines += ["", "## Items needing review", ""]
         for i in bad:
             lines.append(f"- **{i['name']}** ({'; '.join(i['problems'])}). Candidates:")
-            lines += [f"  - {c['productName']} / {c['skuName']} / {c['meterName']} = {c['retailPrice']} per {c['unitOfMeasure']} "
-                      f"(from {str(c['effectiveStartDate'])[:10]})" for c in i["candidates"]] or ["  - none"]
+            fmt = (lambda c: f"  - {c['productName']} / {c['skuName']} / {c['meterName']} [{c.get('armRegionName')!r}, "
+                             f"{c.get('location')!r}] = {c['retailPrice']} per {c['unitOfMeasure']} "
+                             f"(from {str(c['effectiveStartDate'])[:10]})")
+            lines += [fmt(c) for c in i["candidates"]] or ["  - none"]
+            if i.get("nearMisses"):
+                lines.append("  - Rows the filter returned (near misses; none satisfied the rules):")
+                lines += ["  " + fmt(c) for c in i["nearMisses"]]
     lines.append("\nPublic list prices, USD, pay-as-you-go. Assumptions are in cost-model.json.")
     return "\n".join(lines) + "\n"
 
@@ -221,6 +381,7 @@ def main(argv: list[str] | None = None, fetcher=fetch, now: datetime | None = No
     ap.add_argument("model")
     ap.add_argument("--ceiling", type=float, required=True, help="approved USD ceiling for the planned scenario")
     ap.add_argument("--forgotten-ceiling", type=float, help="optional USD ceiling for the forgotten-teardown scenario")
+    ap.add_argument("--defender-pricing", help="defender-pricing.json from the private sandbox inventory")
     ap.add_argument("--json", help="also write machine-readable results here")
     try:
         args = ap.parse_args(argv)
@@ -234,7 +395,7 @@ def main(argv: list[str] | None = None, fetcher=fetch, now: datetime | None = No
     if planned not in model["scenarios"] or forgotten not in model["scenarios"]:
         print("cost model must define the planned and forgotten scenarios", file=sys.stderr)
         return EXIT_USAGE
-    result = estimate(model, now or datetime.now(timezone.utc), fetcher)
+    result = estimate(model, now or datetime.now(timezone.utc), fetcher, args.defender_pricing)
     code = decide(result, args.ceiling, args.forgotten_ceiling, planned, forgotten)
     sys.stdout.write(render(result, args.ceiling, args.forgotten_ceiling))
     if args.json:
