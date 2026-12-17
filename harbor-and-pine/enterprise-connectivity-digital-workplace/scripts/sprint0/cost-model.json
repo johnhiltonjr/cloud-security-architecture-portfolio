@@ -1,0 +1,190 @@
+{
+  "plannedScenario": "planned",
+  "forgottenScenario": "forgotten",
+  "scenarios": {
+    "planned": {
+      "hours": 48,
+      "description": "All billable resources exist for 48 hours (Dec 21-22), then the resource group is deleted (RB-01)."
+    },
+    "forgotten": {
+      "hours": 730,
+      "description": "Teardown is missed and everything runs for a full month (730 hours). This is the exposure the budget alert and the expiresOn tag are meant to catch."
+    }
+  },
+  "items": [
+    {
+      "name": "Test VMs (2 x Standard_B2ats_v2, Linux, pay-as-you-go)",
+      "filter": "serviceName eq 'Virtual Machines' and armRegionName eq 'southcentralus' and armSkuName eq 'Standard_B2ats_v2'",
+      "exclude": {
+        "skuName": "Spot|Low Priority"
+      },
+      "expectedUnit": "Hour",
+      "count": 2,
+      "match": {
+        "productName": "^Virtual Machines Basv2 Series$"
+      },
+      "why": "Linux IaaS VMs bill on the product with no OS suffix. 'Basv2 Series Cloud Services' is the classic Cloud Services product and '... Windows' adds a licence, so the product name is anchored exactly."
+    },
+    {
+      "name": "OS disks (2 x Standard SSD E4 LRS)",
+      "filter": "serviceName eq 'Storage' and armRegionName eq 'southcentralus' and skuName eq 'E4 LRS'",
+      "match": {
+        "meterName": "^E4 LRS Disk$"
+      },
+      "expectedUnit": "Month",
+      "count": 2
+    },
+    {
+      "name": "Defender for Servers Plan 2 on the 2 test VMs (subscription plan, paid meter)",
+      "filter": "serviceName eq 'Microsoft Defender for Cloud' and armRegionName eq 'southcentralus'",
+      "match": {
+        "productName": "Servers",
+        "meterName": "^Standard P2( Node)?$"
+      },
+      "requiresDefenderPlan": {
+        "name": "VirtualMachines",
+        "subPlan": "P2"
+      },
+      "expectedUnit": "Hour",
+      "count": 2,
+      "why": "Priced only if the inventory shows VirtualMachines Standard/P2. The meter name is anchored so the $0 Trial meter and the 'MDATP Benefit' meter (Defender for Endpoint licence benefit) can never be selected."
+    },
+    {
+      "name": "Blob private endpoint (hourly)",
+      "filter": "contains(meterName, 'Private Endpoint')",
+      "match": {
+        "productName": "Private Link",
+        "meterName": "Private Endpoint$"
+      },
+      "exclude": {
+        "meterName": "Data Processed|Ingress|Egress"
+      },
+      "regionPreference": [
+        {
+          "field": "armRegionName",
+          "pattern": "^southcentralus$"
+        },
+        {
+          "field": "location",
+          "pattern": "^Zone 1$"
+        },
+        {
+          "field": "armRegionName",
+          "pattern": "^(Global|)$"
+        }
+      ],
+      "expectedUnit": "Hour",
+      "count": 1,
+      "why": "The old filter (serviceName 'Virtual Network', southcentralus) returned no rows. This filter searches every service and region for the meter name, then prefers a South Central US price, then the commercial Zone 1 price, then a global one. Data-processed meters are excluded."
+    },
+    {
+      "name": "Private DNS zone (privatelink.blob, commercial US)",
+      "filter": "serviceName eq 'Azure DNS'",
+      "match": {
+        "meterName": "Private Zone",
+        "location": "^Zone 1$"
+      },
+      "exclude": {
+        "meterName": "Public|Query|Queries|Resolver|Over 25",
+        "location": "Gov|DoD|China|Germany"
+      },
+      "expectedUnit": "Month",
+      "count": 1,
+      "why": "Azure DNS bills by billing zone, not region. South Central US is in Zone 1 (North America and Europe); Azure Government zones are excluded. The unit must be per month; Microsoft pro-rates daily, so 48 h is 48/730 of a month. The API lists this meter with unitOfMeasure '1'. Only that exact unit on the exact verified meter (service, product, SKU, meter name, Zone 1, Consumption) is read as per month; any other meter or unit is validated normally.",
+      "unitInterpretation": {
+        "apiUnit": "1",
+        "means": "Month",
+        "meter": {
+          "serviceName": "Azure DNS",
+          "productName": "Azure DNS",
+          "skuName": "Private",
+          "meterName": "Private Zone",
+          "location": "Zone 1",
+          "type": "Consumption"
+        },
+        "source": "https://azure.microsoft.com/en-us/pricing/details/dns/ (per hosted zone per month, partial months pro-rated daily); Retail Prices API on Beehive 2026-12-17: Zone 1 Private Zone $0.50, unitOfMeasure '1'"
+      }
+    },
+    {
+      "name": "Storage account, Hot LRS blob data (test blob; billed as 1 GB-month minimum assumption)",
+      "filter": "serviceName eq 'Storage' and armRegionName eq 'southcentralus' and skuName eq 'Hot LRS'",
+      "match": {
+        "productName": "^General Block Blob v2$",
+        "meterName": "^Hot LRS Data Stored$"
+      },
+      "expectedUnit": "GB/Month",
+      "gb": 1
+    },
+    {
+      "name": "Defender for Storage on the test storage account (per-account plan)",
+      "filter": "serviceName eq 'Microsoft Defender for Cloud' and armRegionName eq 'southcentralus'",
+      "match": {
+        "productName": "Storage",
+        "meterName": "Storage Account|^Standard( Node)?$"
+      },
+      "exclude": {
+        "meterName": "Trial|Transaction|Overage|Malware|Scann|Sensitive|Benefit",
+        "productName": "Malware"
+      },
+      "requiresDefenderPlan": {
+        "name": "StorageAccounts",
+        "subPlan": "DefenderForStorageV2"
+      },
+      "expectedUnit": [
+        "Month",
+        "Hour"
+      ],
+      "count": 1,
+      "why": "Priced only if the inventory shows StorageAccounts Standard/DefenderForStorageV2. Per-account charge; Trial and add-on meters are excluded. Monthly and hourly units are both accepted because both scale with lifetime."
+    },
+    {
+      "name": "Defender for Storage malware scanning on upload (add-on)",
+      "filter": "serviceName eq 'Microsoft Defender for Cloud' and armRegionName eq 'southcentralus'",
+      "match": {
+        "productName": "Storage",
+        "meterName": "Malware Scanning"
+      },
+      "exclude": {
+        "meterName": "Trial|On-Demand|On Demand"
+      },
+      "requiresDefenderPlan": {
+        "name": "StorageAccounts",
+        "subPlan": "DefenderForStorageV2",
+        "extension": "OnUploadMalwareScanning"
+      },
+      "expectedUnit": "GB",
+      "usage": {
+        "planned": 1,
+        "forgotten": 1
+      },
+      "why": "Priced only if OnUploadMalwareScanning is enabled. Billed per GB scanned and charged even during a Defender trial. The lab uploads well under 1 GB; 1 GB is assumed for both scenarios because scanning happens at upload, not over time."
+    }
+  ],
+  "excluded_and_why": {
+    "VNets, subnets, NSGs, peering resources": "No hourly charge.",
+    "VNet peering data, Private Link data processed, DNS queries, Blob transactions": "Usage-based. Test traffic is kilobytes and a few dozen operations, well under one cent.",
+    "Network Watcher IP flow verify / next hop": "Diagnostic checks used for R17/R19 are metered per check after a monthly free allowance; the test plan uses a few dozen checks. Confirm the current allowance on the Network Watcher pricing page and in cost actuals.",
+    "Serial console / boot diagnostics (R13 management path)": "Managed boot diagnostics storage; negligible at this volume. Confirm in cost actuals.",
+    "Bastion Basic (R13 alternative B)": "Not in the baseline. Priced only if John chooses alternative B; add an item then.",
+    "DNS Private Resolver, NVA": "Deferred (D-03, D-04).",
+    "Defender for Storage transaction overage": "The per-account plan includes a monthly transaction allowance per account (73 million at the time of writing); overage is billed per million above it. Lab traffic is a few hundred transactions, so the overage is zero.",
+    "Defender for Storage (classic per-transaction or per-account plans)": "Not modelled. If the inventory shows a classic subPlan, the coverage check fails (exit 3) and an item must be added.",
+    "Defender for Cloud trial": "Ignored on purpose. Trial status is not assumed; paid meters are used, so the estimate is an upper bound for a subscription in trial.",
+    "Subscription-level Defender plans not driven by lab resources (for example Resource Manager)": "Billed per subscription whether or not the lab exists, so not incremental to Sprint 1."
+  },
+  "version": "1.1 (G6 meter corrections, 2026-12-17)",
+  "defenderCoverage": {
+    "VirtualMachines": {
+      "reason": "the lab deploys 2 VMs"
+    },
+    "StorageAccounts": {
+      "reason": "the lab deploys 1 storage account",
+      "billableExtensions": [
+        "OnUploadMalwareScanning"
+      ]
+    },
+    "CloudPosture": {
+      "reason": "Defender CSPM bills per server and storage account"
+    }
+  }
+}

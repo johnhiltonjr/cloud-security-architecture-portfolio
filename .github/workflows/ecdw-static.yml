@@ -1,0 +1,139 @@
+# Harbor & Pine ECDW — static validation only.
+# No Azure login, no OIDC token, no deployment, no secrets. Read-only repository token.
+# Governing decision: PORTFOLIO-ROADMAP.md, Phase 1 amendment A6.
+name: ecdw-static
+
+on:
+  pull_request:
+    paths:
+      - "harbor-and-pine/enterprise-connectivity-digital-workplace/**"
+      - ".github/workflows/ecdw-static.yml"
+  push:
+    # review/** = local review branches created from delivered bundles (G3); still static-only.
+    branches: [main, "feature/hp-ecdw-**", "sprint0/**", "review/**"]
+    paths:
+      - "harbor-and-pine/enterprise-connectivity-digital-workplace/**"
+      - ".github/workflows/ecdw-static.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecdw-static-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ECDW_DIR: harbor-and-pine/enterprise-connectivity-digital-workplace
+  BICEP_VERSION: v0.50.24
+  # SHA-256 of bicep-linux-x64 v0.50.24. Provenance: see evidence/2026-12-17-upstream-pin-verification.md.
+  BICEP_SHA256: 34ed5bae619f0f3ed2a131ea8b297a4a7236ca848ff31118a36732b52885a01f
+
+jobs:
+  static:
+    name: Bicep build, lint and offline tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Verified 2026-12-17: refs/tags/v5.1.0 -> fbc6f399… in github.com/actions/checkout (runs on node24).
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      # The runner's preinstalled Python is used; no setup action (fewer third-party dependencies).
+      - name: Check Python
+        id: python
+        run: |
+          set -euo pipefail
+          python3 -c 'import sys; assert sys.version_info >= (3, 10), sys.version; print(sys.version)'
+
+      - name: Install pinned Bicep CLI and verify checksum
+        id: bicep
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bicep" \
+            "https://github.com/Azure/bicep/releases/download/${BICEP_VERSION}/bicep-linux-x64"
+          echo "${BICEP_SHA256}  $RUNNER_TEMP/bicep" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/bicep"
+          version="$("$RUNNER_TEMP/bicep" --version)"
+          echo "$version"
+          case "$version" in *"${BICEP_VERSION#v} "*) ;; *) echo "::error::unexpected Bicep version: $version"; exit 1 ;; esac
+          echo "checksum_verified=true" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build (compile) Bicep
+        id: build
+        working-directory: ${{ env.ECDW_DIR }}/infrastructure
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/bicep" build main.bicep --outfile "$RUNNER_TEMP/main.compiled.json"
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('resources:', [r['type'] for r in d['resources']])" \
+            "$RUNNER_TEMP/main.compiled.json"
+
+      - name: Lint Bicep (non-zero exit OR any diagnostic fails)
+        id: lint
+        working-directory: ${{ env.ECDW_DIR }}/infrastructure
+        run: |
+          # GitHub runs steps with `bash -e`; turn -e off so the exit code is captured, then act on it explicitly.
+          set +e
+          set -uo pipefail
+          out="$("$RUNNER_TEMP/bicep" lint main.bicep 2>&1)"
+          rc=$?
+          set -e
+          printf '%s\n' "$out"
+          echo "bicep lint exit code: $rc"
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -ne 0 ]; then echo "::error::bicep lint exited with $rc"; exit "$rc"; fi
+          if [ -n "$out" ]; then echo "::error::bicep lint reported diagnostics"; exit 1; fi
+
+      - name: Install hash-pinned test dependencies
+        id: deps
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --quiet \
+            --require-hashes --no-deps --only-binary=:all: -r "$ECDW_DIR/requirements-ci.txt"
+
+      - name: Offline network-plan tests
+        id: plan_tests
+        working-directory: ${{ env.ECDW_DIR }}/infrastructure
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/venv/bin/python" validate-plan.py
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q -p no:cacheprovider tests
+
+      - name: "Script tests: inventory, policy applicability, pricing, teardown (stub Azure CLI; no Azure access)"
+        id: script_tests
+        working-directory: ${{ env.ECDW_DIR }}/scripts/sprint0
+        run: |
+          set -euo pipefail
+          for s in inventory-sandbox.sh teardown-ecdw.sh verify-upstream-pins.sh; do bash -n "$s"; done
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q -p no:cacheprovider tests
+
+      - name: Job summary (reports actual step outcomes)
+        if: always()
+        env:
+          PY: ${{ steps.python.outcome }}
+          CHECKSUM: ${{ steps.bicep.outputs.checksum_verified == 'true' && 'verified' || 'NOT verified' }}
+          BICEP: ${{ steps.bicep.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+          LINT: ${{ steps.lint.outcome }}
+          LINT_RC: ${{ steps.lint.outputs.exit_code || 'n/a' }}
+          DEPS: ${{ steps.deps.outcome }}
+          PLAN: ${{ steps.plan_tests.outcome }}
+          SCRIPTS: ${{ steps.script_tests.outcome }}
+        run: |
+          {
+            echo "### ECDW static validation"
+            echo "| Step | Outcome |"
+            echo "|---|---|"
+            echo "| Python check | $PY |"
+            echo "| Bicep ${BICEP_VERSION} download + SHA-256 | $BICEP (checksum $CHECKSUM) |"
+            echo "| Bicep build | $BUILD |"
+            echo "| Bicep lint | $LINT (exit code $LINT_RC) |"
+            echo "| Hash-pinned dependencies | $DEPS |"
+            echo "| Network-plan tests | $PLAN |"
+            echo "| Script tests: inventory, policy, pricing, teardown (stub az) | $SCRIPTS |"
+            echo
+            echo "Outcome \`skipped\` means an earlier step failed. **Not validated here:** Azure what-if, policy, deployment, connectivity."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,15 @@
+# Resource types ECDW Sprint 1 plans to create in rg-hp-ecdw-scus-01 (input to policy_applicability.py)
+microsoft.network/virtualnetworks
+microsoft.network/virtualnetworks/subnets
+microsoft.network/virtualnetworks/virtualnetworkpeerings
+microsoft.network/networksecuritygroups
+microsoft.network/networkinterfaces
+microsoft.network/privateendpoints
+microsoft.network/privatednszones
+microsoft.network/privatednszones/virtualnetworklinks
+microsoft.storage/storageaccounts
+microsoft.storage/storageaccounts/blobservices/containers
+microsoft.compute/virtualmachines
+microsoft.compute/disks
+microsoft.authorization/roleassignments
+microsoft.resources/subscriptions/resourcegroups
