@@ -61,7 +61,7 @@ their actual workloads or lifecycle state.
 
 For example, the brownfield `Connectivity` subscription contained Resource
 Mover, Azure Site Recovery, compute, networking, application-hosting,
-monitoring, and EDM development resources and therefore did not represent the
+monitoring, and development workload resources and therefore did not represent the
 target shared Connectivity platform boundary.
 
 ### Option 3 — Reconcile, Classify, and Transition Incrementally
