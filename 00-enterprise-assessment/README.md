@@ -1,4 +1,6 @@
-# Phase 0 --- Enterprise Assessment
+# Phase 00 — Enterprise Discovery & Risk Assessment
+
+> **Portfolio direction (December 2026):** Retained as a historical enterprise discovery and assessment foundation; reuse the methodology without reassigning AFG findings to Harbor & Pine. See the [portfolio roadmap](../PORTFOLIO-ROADMAP.md).
 
 > **Portfolio note:** AFG Enterprises is a fictionalized, sanitized
 > enterprise used to demonstrate an enterprise cloud-security
