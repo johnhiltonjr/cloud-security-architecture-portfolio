@@ -143,23 +143,23 @@ Names must remain:
 
 | Azure Resource | Prefix | Example |
 | --- | --- | --- |
-| Resource Group | `rg` | `rg-edm-dev` |
-| Virtual Network | `vnet` | `vnet-edm-dev-cus-01` |
+| Resource Group | `rg` | `rg-claims-dev` |
+| Virtual Network | `vnet` | `vnet-claims-dev-cus-01` |
 | Subnet | `snet` | `snet-app` |
-| Network Security Group | `nsg` | `nsg-edm-app-dev` |
-| Route Table | `rt` | `rt-edm-dev` |
-| Public IP | `pip` | `pip-edm-dev-01` |
-| Network Interface | `nic` | `nic-edm-vm-01` |
-| Virtual Machine | `vm` | `vm-edm-dev-01` |
-| Key Vault | `kv` | `kv-edm-dev-01` |
-| Storage Account | `st` | `stedmdev01` |
+| Network Security Group | `nsg` | `nsg-claims-app-dev` |
+| Route Table | `rt` | `rt-claims-dev` |
+| Public IP | `pip` | `pip-claims-dev-01` |
+| Network Interface | `nic` | `nic-claims-vm-01` |
+| Virtual Machine | `vm` | `vm-claims-dev-01` |
+| Key Vault | `kv` | `kv-claims-dev-01` |
+| Storage Account | `st` | `stclaimsdev01` |
 | Log Analytics Workspace | `law` | `law-platform-sec-01` |
-| Application Insights | `appi` | `appi-edm-dev` |
-| Function App | `func` | `func-edm-dev-01` |
-| App Service Plan | `asp` | `asp-edm-dev-01` |
-| Managed Identity | `id` | `id-edm-function-dev` |
-| Private Endpoint | `pe` | `pe-edm-kv-dev` |
-| Private DNS Zone Link | `pdnslink` | `pdnslink-edm-hub` |
+| Application Insights | `appi` | `appi-claims-dev` |
+| Function App | `func` | `func-claims-dev-01` |
+| App Service Plan | `asp` | `asp-claims-dev-01` |
+| Managed Identity | `id` | `id-claims-function-dev` |
+| Private Endpoint | `pe` | `pe-claims-kv-dev` |
+| Private DNS Zone Link | `pdnslink` | `pdnslink-claims-hub` |
 
 Azure resources with restrictive naming rules (such as Storage Accounts, which disallow hyphens and enforce character limits) may use an abbreviated format while preserving the same naming intent.
 
@@ -194,7 +194,7 @@ rg-<service>-<environment>[-<region>][-<instance>]
 
 ### Examples
 
-* `rg-edm-dev`
+* `rg-claims-dev`
 * `rg-digital-services-prod-eus2`
 * `rg-data-platform-prod-cus-01`
 
