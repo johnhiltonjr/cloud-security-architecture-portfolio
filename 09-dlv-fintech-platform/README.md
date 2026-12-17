@@ -1,4 +1,6 @@
-﻿# Phase 9 - DLV FinTech Platform
+# Phase 09 — Financial Technology Case Study — Parked
+
+> **Portfolio direction (December 2026):** The standalone DLV product/scoring initiative is parked. Historic product architecture objectives are preserved; no current portfolio implementation is implied. See the [portfolio roadmap](../PORTFOLIO-ROADMAP.md).
 
 ## Objective
 
