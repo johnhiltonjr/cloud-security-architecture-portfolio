@@ -56,7 +56,11 @@ def lab(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
     calls = tmp_path / "calls.log"
-    (bindir / "gh").write_text(f'#!/bin/sh\necho "gh $*" >> "{calls}"\nprintf "%s" "$STUB_DIGEST"\n')
+    (bindir / "gh").write_text(
+        f'#!/bin/sh\necho "gh $*" >> "{calls}"\n'
+        '[ -n "$STUB_GH_FAIL" ] && { echo "HTTP 404: Not Found (simulated)" >&2; exit 1; }\n'
+        '[ "$1" = "api" ] || { echo "only gh api is expected" >&2; exit 9; }\n'
+        'printf "%s" "$STUB_DIGEST"\n')
     (bindir / "curl").write_text(
         f'#!/bin/sh\necho "curl $*" >> "{calls}"\n[ -n "$STUB_CURL_FAIL" ] && exit 22\n'
         'while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done\ncp "$STUB_DOWNLOAD" "$out"\n')
@@ -76,13 +80,15 @@ def lab(tmp_path):
     for f in bindir.iterdir():
         f.chmod(0o755)
 
-    def run(pin=None, digest="match", uses=DEFAULT_USES, requirements=DEFAULT_REQ, download=None, curl_fail=False):
+    def run(pin=None, digest="match", uses=DEFAULT_USES, requirements=DEFAULT_REQ, download=None, curl_fail=False,
+            gh_fail=False):
         pin = good_pin if pin is None else pin
         (repo / ".github/workflows/ecdw-static.yml").write_text(WORKFLOW.format(pin=pin, uses=uses))
         req.write_text(requirements)
         env = {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}",
                "STUB_DIGEST": f"sha256:{good_pin}" if digest == "match" else digest,
                "STUB_DOWNLOAD": str(download or binary), "STUB_CURL_FAIL": "1" if curl_fail else "",
+               "STUB_GH_FAIL": "1" if gh_fail else "",
                "PYPI_JSON_BASE": f"file://{tmp_path / 'pypi'}"}
         if marker.exists():
             marker.unlink()
@@ -105,6 +111,7 @@ def test_all_pins_verified_and_binary_executed_only_after_checks(lab):
 
 @pytest.mark.parametrize("digest, message", [
     ("", "published digest for bicep-linux-x64 v0.50.24 is unavailable"),
+    ("null", "API returned null"),
     ("sha256:" + "0" * 64, "differs from published"),
 ])
 def test_unavailable_or_mismatched_digest_stops_before_download(lab, digest, message):
@@ -177,3 +184,18 @@ def test_unavailable_pypi_metadata_is_a_failure(lab):
     run, _ = lab
     r, _, _ = run(requirements=f"iniconfig==9.9.9 \\\n    --hash=sha256:{'b' * 64}\n")
     assert r.returncode == 1 and "PyPI metadata unavailable" in r.stdout
+
+
+def test_gh_api_error_is_shown_and_stops(lab):
+    run, _ = lab
+    r, executed, calls = run(gh_fail=True)
+    assert r.returncode == 1 and "gh api exit 1" in r.stdout and "HTTP 404" in r.stdout
+    assert not executed and "curl" not in calls
+
+
+def test_digest_is_read_with_gh_api_not_release_view(lab):
+    run, _ = lab
+    r, _, calls = run()
+    assert r.returncode == 0
+    gh_calls = [l for l in calls.splitlines() if l.startswith("gh ")]
+    assert gh_calls and all(l.startswith("gh api repos/Azure/bicep/releases/tags/v0.50.24") for l in gh_calls)

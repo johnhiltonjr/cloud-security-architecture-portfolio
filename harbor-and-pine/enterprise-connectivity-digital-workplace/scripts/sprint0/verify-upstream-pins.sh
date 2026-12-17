@@ -12,7 +12,7 @@
 # Exit codes: 0 all verified · 1 verification failed · 2 setup error (missing tool/file)
 #
 # Usage (repo root):  bash harbor-and-pine/enterprise-connectivity-digital-workplace/scripts/sprint0/verify-upstream-pins.sh
-# Needs: git, curl, python3, sha256sum and `gh` (signed in) for the Bicep asset digest.
+# Needs: git, curl, python3, sha256sum and `gh` (signed in; any version) for the Bicep asset digest via `gh api`.
 # Test hooks (never needed in normal use): PYPI_JSON_BASE overrides https://pypi.org/pypi.
 set -uo pipefail
 
@@ -50,9 +50,17 @@ ver="$(sed -nE 's/^[[:space:]]*BICEP_VERSION:[[:space:]]*(v[0-9.]+).*/\1/p' "$WF
 pin="$(sed -nE 's/^[[:space:]]*BICEP_SHA256:[[:space:]]*([0-9a-f]{64}).*/\1/p' "$WF")"
 [ -n "$ver" ] && [ -n "$pin" ] || abort "BICEP_VERSION or BICEP_SHA256 not found in $WF"
 command -v gh >/dev/null || abort "gh CLI not found: the published asset digest cannot be read"
-digest="$(gh release view "$ver" -R Azure/bicep --json assets \
-          --jq '.assets[] | select(.name=="bicep-linux-x64") | .digest' 2>/dev/null)"
-[ -n "$digest" ] || abort "published digest for bicep-linux-x64 $ver is unavailable"
+# Read the digest from the REST API directly. `gh release view --json assets` returns digest=null on
+# older gh builds (observed with gh 2.46.0) even when GitHub publishes one. Errors stay visible.
+gh_err="$(mktemp)"
+digest="$(gh api "repos/Azure/bicep/releases/tags/$ver" \
+          --jq '.assets[] | select(.name=="bicep-linux-x64") | .digest' 2>"$gh_err")"; gh_rc=$?
+if [ "$gh_rc" -ne 0 ]; then
+  msg="$(head -c 300 "$gh_err" | tr '\n' ' ')"; rm -f "$gh_err"
+  abort "published digest for bicep-linux-x64 $ver is unavailable (gh api exit $gh_rc: ${msg:-no error text})"
+fi
+rm -f "$gh_err"
+case "$digest" in ""|null) abort "published digest for bicep-linux-x64 $ver is unavailable (API returned ${digest:-nothing})" ;; esac
 [ "$digest" = "sha256:$pin" ] || abort "pinned sha256:$pin differs from published $digest"
 ok "bicep-linux-x64 $ver: pin = published release digest"
 
