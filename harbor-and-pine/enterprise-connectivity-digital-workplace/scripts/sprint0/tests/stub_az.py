@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Stand-in for the Azure CLI used by the inventory tests. Never contacts Azure.
+
+Behaviour is driven by environment variables:
+  STUB_LOG       file that receives one JSON line per invocation (argv)
+  STUB_SUB       subscription id the fake account reports
+  STUB_TENANT    tenant id the fake account reports
+  STUB_NAME      subscription display name
+  STUB_SCENARIO  comma-separated: no_access, graph_truncated, graph_fail, budget_fail,
+                 bad_json, total_mismatch, no_user
+"""
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+with open(os.environ["STUB_LOG"], "a") as fh:
+    fh.write(json.dumps(args) + "\n")
+scenario = set(filter(None, os.environ.get("STUB_SCENARIO", "").split(",")))
+
+
+def out(obj, code=0):
+    print(json.dumps(obj))
+    sys.exit(code)
+
+
+def fail(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def has(*words):
+    return all(w in args for w in words)
+
+
+if has("account", "set"):
+    out({})
+if has("account", "show"):
+    if "no_access" in scenario:
+        fail("ERROR: Subscription not found.")
+    out({"id": os.environ["STUB_SUB"], "tenantId": os.environ["STUB_TENANT"],
+         "name": os.environ["STUB_NAME"], "state": "Enabled", "user": {"name": "someone@example.com"}})
+if args[:1] == ["version"]:
+    out({"azure-cli": "2.99.0"})
+
+if has("rest"):
+    body = json.load(open(args[args.index("--body") + 1][1:]))
+    q, token = body["query"], body["options"].get("$skipToken")
+    if "graph_fail" in scenario and "networkwatchers" in q:
+        fail("ERROR: (BadRequest) simulated Resource Graph failure")
+    sub = body["subscriptions"][0]
+    if "graph_truncated" in scenario and "| project id, name, type, resourceGroup" in q:
+        out({"totalRecords": 5, "count": 1, "resultTruncated": "true",
+             "data": [{"id": f"/subscriptions/{sub}/resourceGroups/rg1/providers/x/y/r0", "name": "r0",
+                       "type": "x/y", "resourceGroup": "rg1"}]})
+    if "virtualnetworks" in q:
+        out({"totalRecords": 1, "count": 1, "resultTruncated": "false", "data": [
+            {"id": f"/subscriptions/{sub}/resourceGroups/rg-old/providers/Microsoft.Network/virtualNetworks/vnet-a",
+             "name": "vnet-a", "resourceGroup": "rg-old", "addressSpace": ["10.0.0.0/16"], "subnets": [], "peerings": []}]})
+    if "microsoft.resources/subscriptions" in q:
+        out({"totalRecords": 1, "count": 1, "resultTruncated": "false", "data": [
+            {"id": f"/subscriptions/{sub}", "name": os.environ["STUB_NAME"],
+             "mgChain": [{"name": "mg-lab", "displayName": "Lab"}, {"name": os.environ["STUB_TENANT"], "displayName": "Tenant Root Group"}]}]})
+    # Generic three-page result to exercise $skipToken pagination.
+    page = {None: 0, "t1": 1, "t2": 2}[token]
+    total = 2 if "total_mismatch" in scenario else 3
+    resp = {"totalRecords": total, "count": 1, "resultTruncated": "true" if page < 2 else "false",
+            "data": [{"id": f"/subscriptions/{sub}/resourceGroups/rg1/providers/x/y/r{page}", "name": f"r{page}",
+                      "type": "x/y", "resourceGroup": "rg1"}]}
+    if page < 2:
+        resp["$skipToken"] = f"t{page + 1}"
+    out(resp)
+
+if has("group", "list"):
+    out([{"name": "rg-hp-jit-lab-scus-01", "location": "southcentralus", "tags": {"owner": "john"}}])
+if has("lock", "list"):
+    out([])
+if has("policy", "assignment", "list"):
+    out([{"displayName": "Allowed locations", "scope": "/providers/Microsoft.Management/managementGroups/mg-lab",
+          "enforcementMode": "Default", "notScopes": [],
+          "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/e56962a6-4747-49cd-b67b-bf8b01975c4c"}])
+if has("policy", "exemption", "list"):
+    out([])
+if has("security", "pricing", "list"):
+    if "bad_json" in scenario:
+        print("not json")
+        sys.exit(0)
+    out({"value": [{"name": "VirtualMachines", "pricingTier": "Standard", "subPlan": "P2"}]})
+if has("ad", "signed-in-user", "show"):
+    if "no_user" in scenario:
+        fail("ERROR: not a user")
+    print("99999999-8888-7777-6666-555555555555")
+    sys.exit(0)
+if has("role", "assignment", "list"):
+    out([{"roleDefinitionName": "Owner", "scope": f"/subscriptions/{os.environ['STUB_SUB']}"}])
+if has("consumption", "budget", "list"):
+    if "budget_fail" in scenario:
+        fail("ERROR: (UnsupportedOfferType) simulated")
+    out([])
+fail(f"stub az: unhandled command {args}", 99)

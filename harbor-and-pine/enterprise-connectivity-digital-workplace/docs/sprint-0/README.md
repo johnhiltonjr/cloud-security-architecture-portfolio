@@ -1,38 +1,56 @@
 # ECDW Sprint 0 — readiness package (Dec 17–19, 2026)
 
-Status: prepared by Claude, **not yet executed against Azure**. Everything here is read-only or offline. Nothing in this folder creates, changes or deletes Azure resources.
+Status: prepared by Claude; revised after governance review findings ECDW-R01..R06. **Not yet executed against Azure.** Everything here is read-only or offline. Nothing in this folder creates, changes or deletes Azure resources, and nothing changes the Azure CLI default subscription.
 
 ## Run on Beehive, in this order
 
-| # | What | Command (from this project folder) | Output goes to | Commit? |
+| # | What | Command (from the ECDW project folder unless noted) | Output | Commit? |
 |---|---|---|---|---|
-| 1 | Reproduce the compile and tests | `cd infrastructure && bicep --version && bicep build main.bicep --outfile /tmp/main.compiled.json && bicep lint main.bicep && python3 validate-plan.py && python3 -m pytest -q tests` | Paste into `evidence/2026-12-17-bicep-build-static-validation.md` (Beehive section) | Yes |
-| 2 | Read-only sandbox inventory | `bash scripts/sprint0/inventory-sandbox.sh sub-sandbox ~/ecdw-private/inventory-$(date +%Y%m%d)` | Private folder outside the repo | **No** (raw) |
-| 3 | Sanitize the inventory | `python3 scripts/sprint0/sanitize-inventory.py ~/ecdw-private/inventory-YYYYMMDD evidence/sandbox-inventory` | `evidence/sandbox-inventory/` | After review |
-| 4 | Re-run the plan tests against live prefixes | `cd infrastructure && python3 validate-plan.py ../evidence/sandbox-inventory/existing-prefixes.txt && python3 -m pytest -q tests` | Terminal (the pytest skip becomes a pass) | Note in evidence |
-| 5 | Price the lab | `python3 scripts/sprint0/price-lab.py scripts/sprint0/cost-model.json --ceiling <approved USD> > evidence/2026-12-xx-cost-estimate.md` | `evidence/` | Yes |
+| 0 | Re-verify CI pins upstream | `bash scripts/sprint0/verify-upstream-pins.sh` (works from any folder in the repo) | Terminal → paste into `evidence/2026-12-17-upstream-pin-verification.md` | Yes |
+| 1 | Reproduce the compile and tests | `cd infrastructure && bicep --version && bicep build main.bicep --outfile /tmp/main.compiled.json && bicep lint main.bicep; echo "lint exit $?"; python3 validate-plan.py && python3 -m pytest -q tests` | Paste into `evidence/2026-12-17-bicep-build-static-validation.md` | Yes |
+| 2 | Read-only sandbox inventory | `bash scripts/sprint0/inventory-sandbox.sh --subscription-id <authorized sub GUID> --tenant-id <tenant GUID> --expected-name sub-sandbox --out "$HOME/ecdw-private/inventory-$(date +%Y%m%dT%H%M%S)"` | Private folder (0700) outside any repo | **No** (raw) |
+| 3 | Sanitize the inventory | `python3 scripts/sprint0/sanitize-inventory.py "$HOME/ecdw-private/inventory-<stamp>" evidence/sandbox-inventory` | `evidence/sandbox-inventory/` | After review |
+| 4 | Re-run plan tests against live prefixes | `cd infrastructure && python3 validate-plan.py ../evidence/sandbox-inventory/existing-prefixes.txt && python3 -m pytest -q tests` | Terminal | Note in evidence |
+| 5 | Price the lab | `python3 scripts/sprint0/price-lab.py scripts/sprint0/cost-model.json --ceiling <USD> > evidence/2026-12-xx-cost-estimate.md` | `evidence/` | Yes |
 
-Step 2 needs `az login` with access to `sub-sandbox`. Step 5 needs only internet access to `prices.azure.com` (a public API; no sign-in).
+### Inventory safeguards (step 2)
+
+| Safeguard | Behaviour |
+|---|---|
+| Explicit identity | Subscription ID, tenant ID and display name are required arguments. All three, plus `state=Enabled`, are checked with `az account show --subscription <id>` **before** anything is written. A mismatch exits with code 2. |
+| No default change | The script never runs `az account set`. Every call names the subscription (`--subscription`, `--scope /subscriptions/<id>`, or the Resource Graph request body). |
+| Pagination | Resource Graph queries follow `$skipToken`. A result is **incomplete** if the service reports truncation without a token, the row count disagrees with `totalRecords`, or 200 pages are exceeded. |
+| Completeness report | Every collection is recorded (`ok` / `failed` / `incomplete` / `not-run`) with exit code and record count in `collection-report.json`, printed at the end. Exit code 3 means incomplete. The sanitizer carries the verdict into the summary and exits 3 if the inventory is incomplete. |
+| Private output | The path must be absolute, contain no `..`, have no symlinks, be outside any git work tree, and be new or empty. Its parent can't be writable by group or others. The folder is created 0700 and owner-checked; all files are 0600 (`umask 077`). Errors go to `errors/<collection>.stderr`. |
+
+Exit codes: 0 complete · 2 refused (arguments, identity or output folder) · 3 incomplete · 1 unexpected error.
+
+## CI
+
+`.github/workflows/ecdw-static.yml` (static only: `contents: read`, no `id-token`, no Azure sign-in):
+
+1. Checks the runner's Python; no third-party setup action.
+2. Downloads Bicep 0.50.24 and verifies its SHA-256 with `--strict`. It also checks the reported version.
+3. Builds the template.
+4. Lints it. The step fails on a non-zero exit **or** any diagnostic, and the exit code is recorded as a step output.
+5. Installs the hash-pinned test dependencies into a venv.
+6. Runs the plan tests, then the inventory script tests (stub `az`, no Azure).
+
+The job summary reports each step's actual outcome, and the checksum line comes from the verification step's own output.
 
 ## Documents
 
 | Document | Purpose |
 |---|---|
-| [resource-group-design.md](resource-group-design.md) | Dedicated `rg-hp-ecdw-scus-01`: tags, rights, budget, what stays outside |
-| [network-acceptance-and-test-approach.md](network-acceptance-and-test-approach.md) | Acceptance criteria per objective, test register NTC-01..11, evidence format |
-| [teardown-runbook.md](teardown-runbook.md) | RB-01: scoped deletion and verification |
-
-## CI
-
-`.github/workflows/ecdw-static.yml` runs on PRs and pushes that touch this project. It has read-only permissions and no Azure sign-in. It does a checksum-verified Bicep 0.50.24 build, lint (any diagnostic fails the job), the offline validator and pytest.
+| [resource-group-design.md](resource-group-design.md) | Dedicated `rg-hp-ecdw-scus-01` |
+| [network-acceptance-and-test-approach.md](network-acceptance-and-test-approach.md) | Acceptance criteria, tests NTC-01..11 |
+| [teardown-runbook.md](teardown-runbook.md) | RB-01 scoped deletion |
 
 ## Sprint 1 go/no-go (all must be true before any deployment)
 
-- [ ] Steps 1–5 done and reviewed
-- [ ] Management-group placement and applicable policy assignments recorded (inventory §1, §5)
-- [ ] Defender plans recorded (inventory §6) and their cost included in step 5
-- [ ] No candidate overlap with live prefixes (step 4)
-- [ ] `rg-hp-ecdw-scus-01` name unused; design approved
-- [ ] Cost ceiling approved and the estimate within it
-- [ ] Decisions D-01..D-06 recorded
-- [ ] John's written approval for the Sunday deployment window
+- [ ] Step 0 shows all pins verified (including the Bicep published digest)
+- [ ] Steps 1–5 done; the inventory verdict is **COMPLETE**, or every failed collection is explained and accepted by John
+- [ ] Management-group placement, applicable policy assignments and Defender plans recorded
+- [ ] No candidate overlap with live prefixes
+- [ ] RG design approved; cost ceiling approved and the estimate within it
+- [ ] Decisions D-01..D-06 recorded; John's written approval for the deployment window

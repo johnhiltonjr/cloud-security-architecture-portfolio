@@ -62,6 +62,17 @@ def main(raw: Path, out: Path) -> None:
     md += [f"- Subscription: `{acct.get('name', '?')}` (ID masked)",
            f"- Captured from: `{raw.name}`", "- Method: read-only Azure CLI and Resource Graph (`inventory-sandbox.sh`)", ""]
 
+    report_path = raw / "collection-report.json"
+    entries = json.loads(report_path.read_text()) if report_path.exists() else []
+    bad = [e for e in entries if e.get("status") != "ok"]
+    verdict = ("**COMPLETE**: every collection succeeded" if entries and not bad else
+               "**INCOMPLETE**: sections below may be missing data" if entries else
+               "**UNKNOWN**: no collection report found")
+    md += ["## 0. Collection completeness", "", f"Result: {verdict}.", "", table(
+        ["Collection", "Status", "Records", "Detail"],
+        [[e["name"], e["status"], "-" if e.get("records") is None else str(e["records"]),
+          (e.get("detail") or "")[:120]] for e in entries]), ""]
+
     mg = load(raw, "mg-ancestry") or []
     chain = (mg[0].get("mgChain") if mg else None) or []
     md += ["## 1. Management-group placement", "",
@@ -122,8 +133,13 @@ def main(raw: Path, out: Path) -> None:
 
     (out / "inventory-summary.md").write_text("\n".join(md) + "\n")
     (out / "existing-prefixes.txt").write_text(
-        "# VNet address prefixes in the sandbox (from sanitized inventory)\n" + "\n".join(sorted(set(prefixes))) + "\n")
+        "# VNet address prefixes in the sandbox (from sanitized inventory)\n"
+        f"# vnets collection status: {next((e['status'] for e in entries if e['name'] == 'vnets'), 'unknown')}\n"
+        + "\n".join(sorted(set(prefixes))) + "\n")
     print(f"Wrote {out/'inventory-summary.md'} and {out/'existing-prefixes.txt'}. Review before committing.")
+    if not entries or bad:
+        print("WARNING: inventory is not complete; do not treat absent rows as proof of absence.", file=sys.stderr)
+        sys.exit(3)
 
 
 if __name__ == "__main__":
