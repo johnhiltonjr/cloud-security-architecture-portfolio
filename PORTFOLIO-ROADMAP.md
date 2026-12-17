@@ -66,3 +66,60 @@ Historical phase READMEs retain earlier scope and evidence under capability-orie
 4. Build the governance and operating-model evidence across completed workstreams; evaluate risk, cost, reliability and ownership.
 
 No new repository, cloud deployment, product selection or implementation approval is implied by this roadmap.
+
+## Consolidation execution plan — December 17, 2026
+
+**Decision proposed for review:** Integrate architectural capabilities into one Harbor & Pine program without merging repository histories or changing historical AFG evidence. The existing portfolio is the program index, the Cloud Guardrails Lab owns policy and its Terraform resources, and each implementation workstream owns its own state and evidence. AFG and the earlier engineering labs are reference sources, not the same deployment or evidence baseline.
+
+### Workstream ownership and transfer rules
+
+| Source | Target / owner of future work | Transfer method | Completion condition |
+|---|---|---|---|
+| AFG discovery and landing-zone design (00–01) | Harbor & Pine governance and platform foundation | Reference discovery approach, requirements, classification and landing-zone patterns | New fictional requirements and ownership decisions recorded; earlier evidence remains attributed to AFG |
+| AFG governance and secure engineering (02, 06) | Cloud Guardrails Lab | Evaluate controls, CI gates and reusable policy patterns against the existing control catalog | One control owner; no duplicate Terraform state or parallel policy baselines |
+| AFG identity (03) | Cross-cutting Entra and workload trust within platform, ECDW and data protection | Retain risk and design patterns; map to workforce, privileged and workload identity requirements | Applicable identities and tests documented; historical or untested material labeled as such |
+| AFG network (04) | [Enterprise Connectivity & Digital Workplace](harbor-and-pine/enterprise-connectivity-digital-workplace/README.md) | Adapt patterns to an independent synthetic Bicep lab; do not copy operational parameters | Scoped, compiled implementation, reviewed proposal, positive/negative validation and limitations |
+| AFG operations (05) | Technology Strategy, Governance & Operations | Translate service ownership, monitoring and operational assurance patterns into each active workstream | Runbooks, ownership, risk and service/cost/recovery evidence recorded |
+| AFG information protection (07) | Data Security & Information Protection | Establish a new Harbor & Pine information classification and protection use case | Requirements, control mapping, test design, results and licensing constraints |
+| AFG emerging tech and fintech scenarios (08–09) | Deferred / parked | Retain and revisit only through a specifically approved requirement | No standalone sprint allocation by default |
+| Earlier standalone OPA/Rego and automation labs | Cloud Guardrails policy and remediation workstreams; Python engineering when a generic utility is justified | Compare existing controls, selectively port reviewed functions and tests; reference original work | Exact source provenance, non-duplicative use case, equivalent tests and new evidence |
+| Cloud Security Automation Engineering | Supporting engineering repository | Complete unfinished exercises independently; promote only generic, tested reusable components on demand | Clear owner and import/usage boundary; no duplication of project-specific code |
+| Azure Security Engineering Foundations | Historical reference repository | Link relevant foundational exercises from real work items when useful | Historical status retained; links reviewed before use |
+| Retired EDM project | Archived; excluded from active work | Preserve recovery materials privately; do not reuse deployment configuration or assume cloud decommissioning | Portfolio cleanup completed; any cloud retirement is a separately authorized activity |
+| Historical Deep Ellum Payments and AWS acquisition work | Reference patterns only; future AWS implementation belongs to fictional QuoteFast | Map relevant AWS-native IAM, networking and governance patterns to new requirements; do not rename old deployments | QuoteFast-specific decisions, evidence and separate cloud ownership recorded |
+
+### Separate integration boundaries
+
+- **Program index:** this repository owns architecture narrative, ADRs, requirements, workstream links, risk decisions and sanitized evidence references.
+- **Terraform guardrails:** Cloud Guardrails Lab owns its policy definitions, initiative assignments, control lifecycle and Terraform state. Existing Module 1 and Module 2 branches remain separate until reviewed.
+- **Bicep connectivity:** ECDW owns only its newly authorized lab network and related resources. No shared Terraform/Bicep ownership, imported brownfield deployment or automatic deployment on branch merge.
+- **Data protection:** define requirements and classifications first; select a feasible private-storage and data protection use case that consumes existing networking and governance controls. Do not imply Purview or other licensed controls have been exercised without actual evidence.
+- **Technology leadership:** each sprint produces decision records, risk ownership, cost considerations, change approvals and operational acceptance; it is not an additional disconnected lab.
+- **Publication:** use fictional data only. No confidential employer designs, tenant data, raw plan/state files, real operational inventories or secrets. Employer projects remain outside the personal program.
+
+### Transition milestones and schedule
+
+| Window | Milestone | Exit gate |
+|---|---|---|
+| Dec 17–19, 2026 | Sprint 0 alignment and preflight | Portfolio links and paths verified; technical handoff completed; compilation and sandbox/IPAM/cost checks recorded; draft technical changes reviewed |
+| Dec 20–26 | ECDW Sprint 1 | Four-VNet foundation evaluated; controlled hub-and-spoke peering, private access and DNS scoped; approved positive/negative tests or explicit blocked results; teardown and evidence documented |
+| Dec 27–Jan 7, 2027 | Cloud Guardrails priority closure and integration | Module 1 deploy/artifact risks resolved or accepted explicitly; Module 2 lineage reconciled; priority controls validated within scope; assess remaining modules against Jan 7 planning target |
+| Jan 8 onward | Pillar II initial use case | Define one practical information-protection scenario, required tooling/licensing, classification and testable control outcomes; reuse ECDW private access and guardrails rather than build duplicate infrastructure |
+| Ongoing | Pillar III leadership and governance evidence | One risk/decision/ownership/operating artifact per significant architecture increment; review business tradeoffs and portfolio outcomes |
+
+The schedule is a proposed sequencing model. The 50/25/25 pillar allocation is a flexible development target across the program, not a requirement that every sprint consume identical proportions. January 7 is a planning target, not a guarantee; resolve remaining scope explicitly rather than assert completion.
+
+### Closure gates for technical branches
+
+- **ECDW:** `feature/hp-ecdw-bicep-foundation` contains an independent synthetic candidate foundation (baseline commit `86bb73e`). The owner-reported offline CIDR check passed and compiler invocation produced no reported diagnostics. Verify the expected compiler output and retain exact version/result as evidence. A scoped inventory check showed no candidate overlap in the selected subscription; this is not enterprise IPAM or live connectivity validation. No deployment is implied. Review scope, denied/public paths, cost, What-If, rollback and owner approval before deployment.
+- **Cloud Guardrails Module 1:** [PR #5](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab/pull/5) is open/draft; PR static validation passed, including Checkov regression, Rego and validator tests. Azure plan and deployment jobs were skipped on the PR by design. Confirm restricted plan-artifact handling, environment approvals and the approved target scope before marking ready or merging a main-triggered workflow.
+- **Module 2:** preserve `feature/m2-jit-access-governance`; compare its ancestry and changed files to the accepted Module 1 baseline before deliberate integration. Revalidate detection/remediation, JIT, exceptions and evidence independently.
+- **Remaining modules:** prioritize Module 3 pipeline identity and artifact hardening according to risk; Module 4 QuoteFast AWS-native controls and Module 5 SaaS/workload onboarding follow documented requirements. Do not claim control implementation from a plan or archived lab test.
+
+The Cloud Guardrails [project status](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab/blob/main/docs/project-status.md) is dated December 6 and predates later CI evidence. Ask its technical owner to reconcile and update it through a reviewed documentation change; keep the historical checkpoint and newer evidence distinguishable.
+
+### Integration governance
+
+For every proposed transfer, create a backlog item containing source reference, Harbor & Pine requirement/control, target owner and path, reuse decision (reference / adapt / retire / defer), dependency, acceptance test and evidence status. A transfer closes only when implementation or reference is reviewed and its evidence is explicit; a historical pass does not satisfy a new lab's acceptance criteria.
+
+Claude owns technical inventory, integration backlog, implementation and tests. ChatGPT owns portfolio governance, roadmap and career evidence presentation. Gemini owns market and technology intelligence and independent factual research. John owns priorities, risk acceptance, subscription choices, architecture approval and deployment authorization.
