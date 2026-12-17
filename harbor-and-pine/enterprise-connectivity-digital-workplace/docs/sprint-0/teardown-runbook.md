@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.2 (proposed; revised for R09, R14) |
+| Version | 0.3 (proposed; revised for R09, R14; acceptance corrections Dec 17) |
 | Date | 2026-12-17 |
 | Status | Proposed. To be used after Sprint 1 evidence capture. |
 | Tool | `scripts/sprint0/teardown-ecdw.sh` (replaces the manual commands in v0.1, whose external-peering check could not stop the deletion) |
@@ -19,7 +19,8 @@
 
 ```bash
 bash scripts/sprint0/teardown-ecdw.sh --subscription-id <GUID> --tenant-id <GUID> --expected-name sub-sandbox \
-  --resource-group rg-hp-ecdw-scus-01 --out "$HOME/ecdw-private/teardown-$(date +%Y%m%dT%H%M%S)"
+  --resource-group rg-hp-ecdw-scus-01 --out "$HOME/ecdw-private/teardown-$(date +%Y%m%dT%H%M%S)" \
+  [--authorized-subscription-ids <GUID>[,<GUID>…]]   # optional: other PERSONAL subscriptions only
 ```
 
 Every safeguard must report `ok`. **Any** failure, incomplete query or unexpected finding → `BLOCKED` (exit 4) and nothing is deleted.
@@ -29,16 +30,21 @@ Every safeguard must report `ok`. **Any** failure, incomplete query or unexpecte
 | S1 rg-ownership | RG missing, or tags `project` / `managedBy` / `lifecycle` aren't the ECDW values | RG |
 | S2 locks | Any lock at subscription scope, on the RG, or on a resource in it | Subscription |
 | S3 foreign-resources | Any resource in the RG without `project=harbor-and-pine-ecdw` | RG |
-| S4 inbound-peerings | A VNet **outside** the RG peers to an ECDW VNet (R09) | **All readable subscriptions** |
-| S5 external-dns-links | A private DNS zone outside the RG links to an ECDW VNet | All readable subscriptions |
-| S6 ecdw-zone-links-out | The ECDW private zone links to a VNet outside the RG (others resolve through it) | All readable subscriptions |
-| S7 external-private-endpoints | A private endpoint outside the RG targets an ECDW resource | All readable subscriptions |
-| S8 external-nics | A NIC outside the RG sits in an ECDW subnet | All readable subscriptions |
-| S9 flow-logs | A flow log (in a Network Watcher group) targets an ECDW resource | All readable subscriptions |
+| S4 inbound-peerings | A VNet **outside** the RG peers to an ECDW VNet (R09) | **Authorized subscriptions only** |
+| S5 external-dns-links | A private DNS zone outside the RG links to an ECDW VNet | Authorized subscriptions only |
+| S6 ecdw-zone-links-out | The ECDW private zone links to a VNet outside the RG (others resolve through it) | Authorized subscriptions only |
+| S7 external-private-endpoints | A private endpoint outside the RG targets an ECDW resource | Authorized subscriptions only |
+| S8 external-nics | A NIC outside the RG sits in an ECDW subnet | Authorized subscriptions only |
+| S9 flow-logs | A flow log (in a Network Watcher group) targets an ECDW resource | Authorized subscriptions only |
 
 Fail-closed design: a check passes only if its query **completed** and returned **zero rows**. The query helper also records its own status in the same report, so a failed query blocks even if a check's own logic were wrong (verified by mutation testing).
 
-**Search limitation:** "all readable subscriptions" means those the signed-in account can read. A dependency in a subscription John can't read wouldn't be visible. In this personal lab that's not expected; record the subscription count the queries covered.
+**Search scope (R09, corrected Dec 17):** dependency queries run **only** against the verified primary subscription (`sub-sandbox`) plus any subscription IDs passed explicitly in `--authorized-subscription-ids`. Each extra ID must be readable, `Enabled` and in the **same tenant** as the primary, or the script refuses (exit 2) before writing anything. Employer, delegated (Lighthouse) and other unrelated subscriptions visible to the signed-in account are **never queried**; the helper has no tenant-wide mode.
+
+**Visibility limitations:**
+1. A dependency that lives in a subscription *not* listed (for example, a personal subscription John forgot to authorize) is invisible, and teardown could proceed while it exists. Mitigation: list every personal subscription that hosts H&P lab networks; record the authorized list in the teardown evidence.
+2. Cross-tenant dependencies (for example, a peering from another tenant's VNet) can't be discovered by design. ECDW creates none, and the R09 checks don't claim to detect them.
+3. Resource Graph can lag very recent changes; the script re-checks in the same run as the delete, but a change made seconds earlier might not appear.
 
 ## Step 2: execute (only after approval)
 

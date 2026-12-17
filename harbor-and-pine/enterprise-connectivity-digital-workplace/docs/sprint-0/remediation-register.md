@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.0 |
+| Version | 1.1 (acceptance corrections after review of `2213535`) |
 | Date | 2026-12-17 (America/Chicago) |
 | Status | **Candidate for independent review on Beehive.** Not pushed, merged or deployed. |
 | Review baseline | `2d7b59e` (John's verified baseline) |
@@ -46,6 +46,18 @@ Status key: **Closed–tested** = behaviour changed and covered by automated tes
 | L-7 | Serial console tests are interactive and need a console password; evidence is reviewed transcripts | John | Password generated and kept in the password manager; Bastion alternative if automation is required (approval) |
 | L-8 | Separated RBAC (R07) and the budget are approval-gated changes; if not made, Sprint 1 runs under existing broader rights | John | Record what was actually used |
 | L-9 | Some next-hop type names and the Network Watcher meter allowance are recorded as "verify at test time" | John | Record actual values |
+
+
+## Acceptance corrections after independent review of `2213535` (Dec 17)
+
+| Reopened | Finding | Correction | Regression evidence | Status |
+|---|---|---|---|---|
+| R02 / G2 | `verify-upstream-pins.sh` executed the downloaded binary even when the published digest was unavailable or the checksum failed; zero parsed pins could pass | Strict order: published digest must exist **and** equal the pin → download → SHA-256 must equal the pin → only then is the binary executed. Any failure aborts immediately. Zero action pins, zero Python pins, tag-pinned actions or unpinned requirements → failure. Unavailable PyPI metadata → failure. | `tests/test_verify_pins.py` 13 tests (fake binary writes a marker if executed); **11 of 13 fail against `2213535`** | Closed–tested |
+| R14 / G7 | Ownership-tag parser output was trusted without its exit status; a crash or malformed JSON produced empty output, which was treated as "tags match" (fail-open; the old script proceeded to delete in the stub) | Parser must exit 0 **and** print exactly `OK`; it validates JSON, object type, returned RG name and a tags object. Anything else blocks. Lock and row counts must be numeric. | `tests/test_teardown.py`: 7 bad-data cases + a parser that prints `OK` but exits 1; **all fail against `2213535`** | Closed–tested |
+| R09 / G7 | Dependency discovery queried every subscription visible to the signed-in account, which could include employer or delegated subscriptions | Queries scoped to the verified primary subscription plus explicit `--authorized-subscription-ids`, each checked readable, Enabled and in the expected tenant. Tenant-wide mode removed from the helper. Limitations documented in RB-01. | 6 tests (default scope, extra ID, foreign tenant, unreadable, non-GUID, no tenant-wide mode); **all fail against `2213535`** | Closed–tested; L-6 revised |
+| G3 | `review/**` branches didn't match the push filter, so CI wouldn't run on the review branch | `review/**` added to `push.branches`; workflow still static-only | `tests/test_ci_workflow.py` 9 tests (branch matching with GitHub glob semantics, unrelated branches excluded, path filter, static-only invariants, SHA-pinned actions); **review-branch test fails against `2213535`** | Closed–tested |
+
+**L-6 (revised):** dependency search covers only explicitly authorized subscriptions in the expected tenant. Dependencies in unlisted or cross-tenant subscriptions are invisible (see RB-01).
 
 ## Commit range
 

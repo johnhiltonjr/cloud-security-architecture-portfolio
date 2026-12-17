@@ -38,8 +38,14 @@ if has("account", "set"):
 if has("account", "show"):
     if "no_access" in scenario:
         fail("ERROR: Subscription not found.")
-    out({"id": os.environ["STUB_SUB"], "tenantId": os.environ["STUB_TENANT"],
-         "name": os.environ["STUB_NAME"], "state": "Enabled", "user": {"name": "someone@example.com"}})
+    sub = args[args.index("--subscription") + 1] if "--subscription" in args else os.environ["STUB_SUB"]
+    foreign = set(filter(None, os.environ.get("STUB_FOREIGN_SUBS", "").split(",")))
+    unreadable = set(filter(None, os.environ.get("STUB_UNREADABLE_SUBS", "").split(",")))
+    if sub in unreadable:
+        fail("ERROR: Subscription not found.")
+    tenant = "ffffffff-0000-0000-0000-000000000000" if sub in foreign else os.environ["STUB_TENANT"]
+    name = os.environ["STUB_NAME"] if sub == os.environ["STUB_SUB"] else "personal-sub-2"
+    out({"id": sub, "tenantId": tenant, "name": name, "state": "Enabled", "user": {"name": "someone@example.com"}})
 if args[:1] == ["version"]:
     out({"azure-cli": "2.99.0"})
 
@@ -109,9 +115,23 @@ if has("group", "show"):
     if "rg_missing" in scenario:
         fail("ERROR: (ResourceGroupNotFound)", 3)
     tags = {"project": "harbor-and-pine-ecdw", "managedBy": "bicep", "lifecycle": "temporary-lab"}
+    name = args[args.index("--name") + 1]
     if "rg_tags_wrong" in scenario:
         tags["managedBy"] = "terraform"
-    out({"name": args[args.index("--name") + 1], "tags": tags})
+    if "rg_malformed_json" in scenario:
+        print('{"name": "' + name + '", "tags": {"project": ')
+        sys.exit(0)
+    if "rg_empty" in scenario:
+        sys.exit(0)
+    if "rg_not_object" in scenario:
+        out([{"name": name, "tags": tags}])
+    if "rg_name_mismatch" in scenario:
+        out({"name": "rg-hp-ecdw-scus-99", "tags": tags})
+    if "rg_tags_null" in scenario:
+        out({"name": name, "tags": None})
+    if "rg_tags_not_object" in scenario:
+        out({"name": name, "tags": "project=harbor-and-pine-ecdw"})
+    out({"name": name, "tags": tags})
 if has("group", "delete"):
     sys.exit(1 if "delete_fail" in scenario else 0)
 if has("group", "exists"):

@@ -24,6 +24,7 @@ from pathlib import Path
 
 GRAPH_URL = "https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01"
 MAX_PAGES = 200
+GUID_RE = __import__("re").compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_INCOMPLETE = 0, 1, 2, 3
 
 
@@ -127,7 +128,7 @@ def _az_rest(body: dict, workdir: Path) -> tuple[int, dict | None, str]:
         return EXIT_ERROR, None, f"unparseable response: {exc}"
 
 
-def graph_query(subscription_id: str | None, query: str, workdir: Path) -> dict:
+def graph_query(subscription_ids, query: str, workdir: Path) -> dict:
     """Run a Resource Graph query and follow $skipToken until exhausted.
 
     Returns {"data": [...], "pages": n, "totalRecords": t|None, "complete": bool,
@@ -135,15 +136,19 @@ def graph_query(subscription_id: str | None, query: str, workdir: Path) -> dict:
     fails, a page reports resultTruncated without a $skipToken, the page limit is
     hit, or the row count disagrees with totalRecords.
     """
+    subs = [subscription_ids] if isinstance(subscription_ids, str) else list(subscription_ids or [])
+    subs = [x.strip() for x in subs if x and x.strip()]
+    if not subs or not all(GUID_RE.match(x) for x in subs):
+        return {"data": [], "pages": 0, "totalRecords": None, "complete": False,
+                "reason": "no valid explicit subscription IDs supplied", "exit_code": EXIT_USAGE}
     rows: list = []
     pages, total, token = 0, None, None
     while True:
         options = {"resultFormat": "objectArray"}
         if token:
             options["$skipToken"] = token
-        body = {"query": query, "options": options}
-        if subscription_id:  # None = every subscription the caller can read (used for dependency checks)
-            body["subscriptions"] = [subscription_id]
+        # Always scoped to explicit subscription IDs; there is deliberately no tenant-wide mode (R09).
+        body = {"subscriptions": subs, "query": query, "options": options}
         rc, resp, err = _az_rest(body, workdir)
         if rc != 0 or resp is None:
             return {"data": rows, "pages": pages, "totalRecords": total, "complete": False,
@@ -259,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         p2.add_argument(a, required=True)
     scope = p2.add_mutually_exclusive_group(required=True)
     scope.add_argument("--subscription-id")
-    scope.add_argument("--all-subscriptions", action="store_true")
+    scope.add_argument("--subscription-ids", help="comma-separated, explicitly authorized subscription IDs")
     p3 = sub.add_parser("record")
     for a in ("--out-dir", "--name", "--status"):
         p3.add_argument(a, required=True)
@@ -292,7 +297,8 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_USAGE
     if args.cmd == "graph":
         out = Path(args.out_dir)
-        result = graph_query(args.subscription_id, args.query, out)
+        ids = args.subscription_id or [x for x in (args.subscription_ids or "").split(",")]
+        result = graph_query(ids, args.query, out)
         old = os.umask(0o077)
         try:
             (out / f"{args.name}.json").write_text(json.dumps(result, indent=2))

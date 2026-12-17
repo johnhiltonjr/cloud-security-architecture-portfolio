@@ -9,7 +9,8 @@ on:
       - "harbor-and-pine/enterprise-connectivity-digital-workplace/**"
       - ".github/workflows/ecdw-static.yml"
   push:
-    branches: [main, "feature/hp-ecdw-**", "sprint0/**"]
+    # review/** = local review branches created from delivered bundles (G3); still static-only.
+    branches: [main, "feature/hp-ecdw-**", "sprint0/**", "review/**"]
     paths:
       - "harbor-and-pine/enterprise-connectivity-digital-workplace/**"
       - ".github/workflows/ecdw-static.yml"
