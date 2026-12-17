@@ -33,7 +33,7 @@ $ python3 -m pytest -q tests
 10 passed, 1 skipped in 0.03s
 ```
 
-The skipped test is the live-prefix overlap test. It runs once `evidence/sandbox-inventory/existing-prefixes.txt` is committed.
+The skipped test is the live-prefix overlap test. It runs when `ECDW_EXISTING_PREFIXES` points to the **private** sanitizer output; real ranges are never committed.
 
 ## Generated ARM template (inspected, not committed; `*.compiled.json` is git-ignored)
 

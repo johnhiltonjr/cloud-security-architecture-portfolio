@@ -288,3 +288,41 @@ def test_policy_definition_failure_marks_inventory_incomplete(stub, home):
     r = run_inventory(env, out, scenario="policydef_fail")
     assert r.returncode == 3
     assert collection(out)["policy-definitions"]["status"] == "incomplete"
+
+
+# ------------------------------------------------------------------ real network ranges stay private
+def test_public_sanitizer_withholds_ranges_and_writes_no_prefix_file(stub, home, tmp_path):
+    env, _ = stub
+    out = home / "inv-public"
+    run_inventory(env, out)
+    dest = tmp_path / "public"
+    s = subprocess.run([sys.executable, str(SCRIPTS / "sanitize-inventory.py"), str(out), str(dest), "--public"],
+                       capture_output=True, text=True)
+    assert s.returncode == 0, s.stderr
+    text = (dest / "inventory-summary.md").read_text()
+    assert "10.0.0.0/16" not in text and "withheld (1 prefix(es))" in text
+    assert not (dest / "existing-prefixes.txt").exists()
+
+
+def test_private_sanitizer_refuses_git_work_tree(stub, home):
+    env, _ = stub
+    out = home / "inv-private"
+    run_inventory(env, out)
+    repo = home / "repo3"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    s = subprocess.run([sys.executable, str(SCRIPTS / "sanitize-inventory.py"), str(out), str(repo / "evidence")],
+                       capture_output=True, text=True)
+    assert s.returncode == 2 and "inside a git work tree" in s.stderr
+    assert not (repo / "evidence").exists()
+
+
+def test_private_sanitizer_output_is_owner_only(stub, home):
+    env, _ = stub
+    out = home / "inv-perm2"
+    run_inventory(env, out)
+    dest = home / "sanitized"
+    subprocess.run([sys.executable, str(SCRIPTS / "sanitize-inventory.py"), str(out), str(dest)], check=True,
+                   capture_output=True)
+    for f in dest.iterdir():
+        assert stat.S_IMODE(f.stat().st_mode) & 0o077 == 0, f

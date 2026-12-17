@@ -18,10 +18,14 @@ def test_committed_plan_passes(plan):
     assert validate(plan) == []
 
 
-EXISTING = Path(__file__).resolve().parents[2] / "evidence" / "sandbox-inventory" / "existing-prefixes.txt"
+# Real sandbox prefixes are private and never committed. Point this at the PRIVATE sanitizer output:
+#   ECDW_EXISTING_PREFIXES=~/ecdw-private/sanitized-<stamp>/existing-prefixes.txt pytest -q tests
+import os  # noqa: E402
+
+EXISTING = Path(os.environ.get("ECDW_EXISTING_PREFIXES", "/nonexistent/ecdw-existing-prefixes.txt")).expanduser()
 
 
-@pytest.mark.skipif(not EXISTING.exists(), reason="sanitized sandbox prefix list not committed yet")
+@pytest.mark.skipif(not EXISTING.exists(), reason="set ECDW_EXISTING_PREFIXES to the private prefix file to run")
 def test_committed_plan_avoids_recorded_sandbox_ranges(plan):
     prefixes = [l.strip() for l in EXISTING.read_text().splitlines() if l.strip() and not l.startswith("#")]
     assert overlaps_existing(plan, prefixes) == []
@@ -68,3 +72,8 @@ def test_overlap_with_existing_detected(plan):
     assert overlaps_existing(plan, ["10.240.2.128/25"]) == [
         "nonprod: 10.240.2.0/24 overlaps existing 10.240.2.128/25"
     ]
+
+
+def test_live_prefix_file_is_read_from_environment_not_repo():
+    # The repo must never be the source of real ranges.
+    assert "evidence" not in str(EXISTING)

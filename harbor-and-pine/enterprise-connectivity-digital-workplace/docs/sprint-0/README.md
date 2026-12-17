@@ -9,11 +9,12 @@ Status: prepared by Claude; revised after governance review findings ECDW-R01..R
 | 0 | Re-verify CI pins upstream | `bash scripts/sprint0/verify-upstream-pins.sh` (works from any folder in the repo) | Terminal → paste into `evidence/2026-12-17-upstream-pin-verification.md` | Yes |
 | 1 | Reproduce the compile and tests | `cd infrastructure && bicep --version && bicep build main.bicep --outfile /tmp/main.compiled.json && bicep lint main.bicep; echo "lint exit $?"; python3 validate-plan.py && python3 -m pytest -q tests` | Paste into `evidence/2026-12-17-bicep-build-static-validation.md` | Yes |
 | 2 | Read-only sandbox inventory | `bash scripts/sprint0/inventory-sandbox.sh --subscription-id <authorized sub GUID> --tenant-id <tenant GUID> --expected-name sub-sandbox --out "$HOME/ecdw-private/inventory-$(date +%Y%m%dT%H%M%S)"` | Private folder (0700) outside any repo | **No** (raw) |
-| 3 | Sanitize the inventory | `python3 scripts/sprint0/sanitize-inventory.py "$HOME/ecdw-private/inventory-<stamp>" evidence/sandbox-inventory` | `evidence/sandbox-inventory/` | After review |
-| 4 | Re-run plan tests against live prefixes | `cd infrastructure && python3 validate-plan.py ../evidence/sandbox-inventory/existing-prefixes.txt && python3 -m pytest -q tests` | Terminal | Note in evidence |
+| 3a | Sanitize (private version, with real ranges) | `python3 scripts/sprint0/sanitize-inventory.py "$HOME/ecdw-private/inventory-<stamp>" "$HOME/ecdw-private/sanitized-<stamp>"` | Private folder (refused inside any git work tree) | **No.** Contains real network ranges. |
+| 3b | Sanitize (public version, ranges withheld) | `python3 scripts/sprint0/sanitize-inventory.py "$HOME/ecdw-private/inventory-<stamp>" evidence/sandbox-inventory --public` | `evidence/sandbox-inventory/inventory-summary.md` | After review |
+| 4 | Re-run plan tests against live prefixes | `P="$HOME/ecdw-private/sanitized-<stamp>/existing-prefixes.txt"; cd infrastructure && python3 validate-plan.py "$P" && ECDW_EXISTING_PREFIXES="$P" python3 -m pytest -q tests` | Terminal | Record pass/fail and prefix **count** only |
 | 5 | Price the lab: planned 48 h and forgotten 730 h | `python3 scripts/sprint0/price-lab.py scripts/sprint0/cost-model.json --ceiling <USD> [--forgotten-ceiling <USD>] > evidence/2026-12-xx-cost-estimate.md; echo "exit $?"` | `evidence/` | Yes. **Exit 0 required**: 3 = incomplete pricing, 4 = ceiling exceeded. |
 | 6 | Policy applicability for the planned RG (R11) | `python3 scripts/sprint0/policy_applicability.py "$HOME/ecdw-private/inventory-<stamp>" --resource-group rg-hp-ecdw-scus-01 > evidence/2026-12-xx-policy-applicability.md; echo "exit $?"` | `evidence/` (masked) | Yes, after review. Exit 3 = NEEDS REVIEW rows. |
-| 7 | Teardown dry run (after deployment only) | `bash scripts/sprint0/teardown-ecdw.sh … ` (see RB-01) | Private folder | Report summary only |
+| 7 | Teardown dry run: **before deployment (G7)**, expected to BLOCK only on `rg-ownership` with all dependency queries completing; again after deployment | `bash scripts/sprint0/teardown-ecdw.sh … ` (see RB-01) | Private folder | Report summary only |
 
 ### Inventory safeguards (step 2)
 
@@ -52,6 +53,7 @@ The job summary reports each step's actual outcome, and the checksum line comes 
 ## Sprint 1 go/no-go (all must be true before any deployment)
 
 - [ ] Step 0 shows all pins verified (including the Bicep published digest)
+- [ ] GitHub Actions `ecdw-static` green on the pushed review branch (G3)
 - [ ] Steps 1–5 done; the inventory verdict is **COMPLETE**, or every failed collection is explained and accepted by John
 - [ ] Management-group placement and Defender plans recorded; policy applicability COMPLETE (step 6) or NEEDS REVIEW rows explained
 - [ ] Management path decided (R13: serial console baseline, or Bastion Basic alternative approved)

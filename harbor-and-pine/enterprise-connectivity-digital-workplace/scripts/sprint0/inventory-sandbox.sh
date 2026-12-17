@@ -146,5 +146,6 @@ run_az budgets consumption budget list --subscription "$SUB_ID"
 "${SUPPORT[@]}" report --out-dir "$OUT" --expected "${EXPECTED[@]}"; rc=$?
 echo
 echo "Raw inventory: $OUT (private; do not commit). Next:"
-echo "  python3 $HERE/sanitize-inventory.py \"$OUT\" <ecdw>/evidence/sandbox-inventory"
+echo "  python3 $HERE/sanitize-inventory.py \"$OUT\" \"\$HOME/ecdw-private/sanitized-<stamp>\"            # private, real ranges"
+echo "  python3 $HERE/sanitize-inventory.py \"$OUT\" <ecdw>/evidence/sandbox-inventory --public   # repo, ranges withheld"
 exit "$rc"

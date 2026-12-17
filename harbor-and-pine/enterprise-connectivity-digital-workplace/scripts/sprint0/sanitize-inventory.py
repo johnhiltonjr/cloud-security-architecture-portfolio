@@ -1,15 +1,22 @@
 """Turn the private raw sandbox inventory into a publishable summary.
 
-Reads the JSON files written by inventory-sandbox.sh and writes:
-  <out>/inventory-summary.md   — tables with identifiers masked
-  <out>/existing-prefixes.txt  — VNet address prefixes for validate-plan.py / pytest
-Review both files before committing. The script masks GUIDs, e-mail addresses and
-full resource IDs, but a human must still check names and tags for anything sensitive.
+Two modes (real network ranges are private; they never go to the public repository):
 
-Usage: python3 sanitize-inventory.py <raw_dir> <out_dir>
+  private (default)  <out>/inventory-summary.md  identifiers masked, address spaces shown
+                     <out>/existing-prefixes.txt VNet prefixes for validate-plan.py / pytest
+                     The output folder must be OUTSIDE any git work tree (refused otherwise).
+  --public           <out>/inventory-summary.md  identifiers masked AND address spaces withheld;
+                     no prefix file is written. This is the only version suitable for the repo.
+
+The script masks GUIDs, e-mail addresses and full resource IDs, but a human must still
+review names and tags before anything is committed.
+
+Usage: python3 sanitize-inventory.py <raw_dir> <out_dir> [--public]
 """
 import json
+import os
 import re
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -55,7 +62,21 @@ def table(headers, rows):
     return "\n".join(out) if rows else "_None found._"
 
 
-def main(raw: Path, out: Path) -> None:
+def _inside_git_worktree(path: Path) -> bool:
+    probe = path
+    while not probe.exists() and probe.parent != probe:
+        probe = probe.parent
+    r = subprocess.run(["git", "-C", str(probe), "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True)
+    return r.returncode == 0 and r.stdout.strip() == "true"
+
+
+def main(raw: Path, out: Path, public: bool = False) -> None:
+    if not public and _inside_git_worktree(out):
+        print(f"Refusing: {out} is inside a git work tree. The private summary and prefix file contain real "
+              "network ranges. Write them to a private folder, or use --public for the repository version.",
+              file=sys.stderr)
+        sys.exit(2)
+    os.umask(0o077)
     out.mkdir(parents=True, exist_ok=True)
     md = ["# Sandbox inventory — sanitized summary", ""]
     acct = load(raw, "account") or {}
@@ -94,7 +115,8 @@ def main(raw: Path, out: Path) -> None:
     for v in vnets:
         space = v.get("addressSpace") or []
         prefixes += space
-        rows.append([v["name"], v["resourceGroup"], ", ".join(space), str(len(v.get("subnets") or [])),
+        shown = f"withheld ({len(space)} prefix(es))" if public else ", ".join(space)
+        rows.append([v["name"], v["resourceGroup"], shown, str(len(v.get("subnets") or [])),
                      str(len(v.get("peerings") or []))])
     md += ["## 4. Virtual networks (existing condition — do not modify)", "",
            table(["VNet", "Resource group", "Address space", "Subnets", "Peerings"], rows), ""]
@@ -131,7 +153,16 @@ def main(raw: Path, out: Path) -> None:
     locks = load(raw, "locks") or []
     md += ["## 9. Resource locks", "", table(["Lock", "Level"], [[l.get("name"), l.get("level")] for l in locks]), ""]
 
+    if public:
+        md.insert(1, "> Public version: VNet address spaces are withheld; the private summary and prefix file stay "
+                     "outside the repository.\n")
     (out / "inventory-summary.md").write_text("\n".join(md) + "\n")
+    if public:
+        print(f"Wrote {out/'inventory-summary.md'} (public: address spaces withheld; no prefix file). Review before committing.")
+        if not entries or bad:
+            print("WARNING: inventory is not complete; do not treat absent rows as proof of absence.", file=sys.stderr)
+            sys.exit(3)
+        return
     (out / "existing-prefixes.txt").write_text(
         "# VNet address prefixes in the sandbox (from sanitized inventory)\n"
         f"# vnets collection status: {next((e['status'] for e in entries if e['name'] == 'vnets'), 'unknown')}\n"
@@ -143,4 +174,8 @@ def main(raw: Path, out: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    args = [a for a in sys.argv[1:] if a != "--public"]
+    if len(args) != 2:
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
+    main(Path(args[0]), Path(args[1]), public="--public" in sys.argv[1:])
