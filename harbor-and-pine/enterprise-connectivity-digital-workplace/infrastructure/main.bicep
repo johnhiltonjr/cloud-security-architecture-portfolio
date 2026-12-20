@@ -20,8 +20,7 @@ module networks './modules/virtual-network.bicep' = [for network in plan.network
     vnetName: network.vnetName
     nsgName: network.nsgName
     addressPrefix: network.addressPrefix
-    subnetName: network.subnetName
-    subnetPrefix: network.subnetPrefix
+    subnets: network.subnets
     tags: {
       owner: owner
       project: 'harbor-and-pine-ecdw'
@@ -32,4 +31,5 @@ module networks './modules/virtual-network.bicep' = [for network in plan.network
   }
 }]
 
-// Foundation stage only. No peering, UDR, resolver, test VM, private endpoint, or public IP.
+// Plan v2: subnet arrays, private endpoint subnet in prod (D-06), reserved hub ranges (D-03/D-04, not created).
+// Still no peering, UDR, resolver, NVA, test VM, private endpoint, or public IP.

@@ -38,20 +38,68 @@ def _mutate(plan, role, **changes):
     return bad
 
 
+def _mutate_subnet(plan, role, name, **changes):
+    bad = copy.deepcopy(plan)
+    net = next(n for n in bad["networks"] if n["role"] == role)
+    sub = next(s for s in net["subnets"] + net.get("reserved", []) if s["name"] == name)
+    for k, v in changes.items():
+        if v is None:
+            sub.pop(k, None)
+        else:
+            sub[k] = v
+    return bad
+
+
 @pytest.mark.parametrize(
     "role, changes, expected",
     [
-        ("prod", {"addressPrefix": "10.240.0.0/24", "subnetPrefix": "10.240.0.64/26"}, "overlaps"),
-        ("nonprod", {"subnetPrefix": "10.240.9.0/26"}, "outside VNet"),
-        ("avd", {"subnetPrefix": "10.240.3.0/30"}, "smaller than"),
-        ("hub", {"addressPrefix": "172.16.0.0/24", "subnetPrefix": "172.16.0.0/26"}, "outside proposed"),
+        ("prod", {"addressPrefix": "10.240.0.0/24"}, "overlaps"),
+        ("hub", {"addressPrefix": "172.16.0.0/24"}, "outside proposed"),
         ("hub", {"addressPrefix": "10.240.0.1/24"}, "invalid prefix"),
         ("prod", {"vnetName": "vnet-hp-hub-scus-01"}, "Duplicate vnetName"),
+        ("nonprod", {"subnets": []}, "no subnets"),
     ],
 )
 def test_bad_plans_are_rejected(plan, role, changes, expected):
     errors = validate(_mutate(plan, role, **changes))
     assert any(expected in e for e in errors), errors
+
+
+@pytest.mark.parametrize(
+    "role, name, changes, expected",
+    [
+        ("nonprod", "snet-test", {"prefix": "10.240.9.0/26"}, "outside VNet"),
+        ("avd", "snet-avd-candidate", {"prefix": "10.240.3.0/30"}, "smaller than"),
+        ("prod", "snet-pe", {"prefix": "10.240.1.0/27"}, "overlaps snet-app"),
+        ("prod", "snet-pe", {"prefix": "10.240.1.64/28"}, "must be /27 or larger"),
+        ("prod", "snet-pe", {"privateEndpointNetworkPolicies": None}, "so NSG rules apply"),
+        ("prod", "snet-pe", {"privateEndpointNetworkPolicies": "Disabled"}, "so NSG rules apply"),
+        ("prod", "snet-app", {"privateEndpointNetworkPolicies": "Enabled"}, "non-PE subnet"),
+        ("hub", "reserved-nva", {"prefix": "10.240.0.0/27"}, "overlaps snet-hub-test"),
+        ("hub", "reserved-dns-resolver", {"prefix": "10.240.5.0/27"}, "outside VNet"),
+    ],
+)
+def test_bad_subnets_are_rejected(plan, role, name, changes, expected):
+    errors = validate(_mutate_subnet(plan, role, name, **changes))
+    assert any(expected in e for e in errors), errors
+
+
+def test_duplicate_subnet_name_rejected(plan):
+    bad = copy.deepcopy(plan)
+    prod = next(n for n in bad["networks"] if n["role"] == "prod")
+    prod["subnets"][1]["name"] = prod["subnets"][0]["name"]
+    assert any("duplicate subnet name" in e for e in validate(bad))
+
+
+def test_private_endpoint_subnet_must_be_in_prod_only(plan):
+    bad = copy.deepcopy(plan)
+    prod = next(n for n in bad["networks"] if n["role"] == "prod")
+    nonprod = next(n for n in bad["networks"] if n["role"] == "nonprod")
+    nonprod["subnets"].append({"name": "snet-pe", "prefix": "10.240.2.64/27", "purpose": "private-endpoints",
+                               "privateEndpointNetworkPolicies": "NetworkSecurityGroupEnabled"})
+    assert any("exactly one private endpoint subnet" in e for e in validate(bad))
+    prod["subnets"] = [s for s in prod["subnets"] if s["purpose"] != "private-endpoints"]
+    assert any("in prod (D-06)" in e for e in validate(bad))
 
 
 def test_wrong_region_rejected(plan):

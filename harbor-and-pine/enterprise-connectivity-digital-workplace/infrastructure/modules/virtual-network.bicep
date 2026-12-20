@@ -1,12 +1,17 @@
+// One VNet with its NSG. Subnets are declared INLINE (see plan v2 notes in README):
+// the VNet and its subnets are one atomic definition with one owner, so a VNet
+// redeployment can never try to remove subnets owned elsewhere.
 targetScope = 'resourceGroup'
 
 param location string
 param vnetName string
 param nsgName string
 param addressPrefix string
-param subnetName string
-param subnetPrefix string
 param tags object
+
+@description('Subnets from network-plan.json: name, prefix, purpose, optional privateEndpointNetworkPolicies.')
+@minLength(1)
+param subnets array
 
 // Intentionally quarantined starting point. Add only reviewed, scoped permits in a later change.
 resource nsg 'Microsoft.Network/networkSecurityGroups@2024-05-01' = {
@@ -55,19 +60,21 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
         addressPrefix
       ]
     }
-    subnets: [
-      {
-        name: subnetName
-        properties: {
-          addressPrefix: subnetPrefix
-          defaultOutboundAccess: false
-          networkSecurityGroup: {
-            id: nsg.id
-          }
+    subnets: [for s in subnets: {
+      name: s.name
+      properties: {
+        addressPrefix: s.prefix
+        defaultOutboundAccess: false
+        networkSecurityGroup: {
+          id: nsg.id
         }
+        // Only private-endpoint subnets set this. 'NetworkSecurityGroupEnabled' makes NSG rules
+        // apply to private endpoint traffic (without it the PE side ignores the NSG).
+        privateEndpointNetworkPolicies: s.?privateEndpointNetworkPolicies ?? 'Disabled'
       }
-    ]
+    }]
   }
 }
 
 output vnetId string = vnet.id
+output subnetIds array = [for (s, i) in subnets: vnet.properties.subnets[i].id]

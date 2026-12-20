@@ -8,8 +8,25 @@
       "vnetName": "vnet-hp-hub-scus-01",
       "nsgName": "nsg-hp-hub-scus-01",
       "addressPrefix": "10.240.0.0/24",
-      "subnetName": "snet-hub-test",
-      "subnetPrefix": "10.240.0.0/26"
+      "subnets": [
+        {
+          "name": "snet-hub-test",
+          "prefix": "10.240.0.0/26",
+          "purpose": "test"
+        }
+      ],
+      "reserved": [
+        {
+          "name": "reserved-dns-resolver",
+          "prefix": "10.240.0.64/27",
+          "decision": "D-03 (modelled, not deployed)"
+        },
+        {
+          "name": "reserved-nva",
+          "prefix": "10.240.0.96/27",
+          "decision": "D-04 (modelled, not deployed)"
+        }
+      ]
     },
     {
       "role": "prod",
@@ -17,8 +34,19 @@
       "vnetName": "vnet-hp-prod-scus-01",
       "nsgName": "nsg-hp-prod-scus-01",
       "addressPrefix": "10.240.1.0/24",
-      "subnetName": "snet-app",
-      "subnetPrefix": "10.240.1.0/26"
+      "subnets": [
+        {
+          "name": "snet-app",
+          "prefix": "10.240.1.0/26",
+          "purpose": "test"
+        },
+        {
+          "name": "snet-pe",
+          "prefix": "10.240.1.64/27",
+          "purpose": "private-endpoints",
+          "privateEndpointNetworkPolicies": "NetworkSecurityGroupEnabled"
+        }
+      ]
     },
     {
       "role": "nonprod",
@@ -26,8 +54,13 @@
       "vnetName": "vnet-hp-nonprod-scus-01",
       "nsgName": "nsg-hp-nonprod-scus-01",
       "addressPrefix": "10.240.2.0/24",
-      "subnetName": "snet-test",
-      "subnetPrefix": "10.240.2.0/26"
+      "subnets": [
+        {
+          "name": "snet-test",
+          "prefix": "10.240.2.0/26",
+          "purpose": "test"
+        }
+      ]
     },
     {
       "role": "avd",
@@ -35,8 +68,14 @@
       "vnetName": "vnet-hp-avd-scus-01",
       "nsgName": "nsg-hp-avd-scus-01",
       "addressPrefix": "10.240.3.0/24",
-      "subnetName": "snet-avd-candidate",
-      "subnetPrefix": "10.240.3.0/26"
+      "subnets": [
+        {
+          "name": "snet-avd-candidate",
+          "prefix": "10.240.3.0/26",
+          "purpose": "test"
+        }
+      ]
     }
-  ]
+  ],
+  "schemaVersion": 2
 }
