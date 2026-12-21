@@ -34,7 +34,7 @@ module networks './modules/virtual-network.bicep' = [
 ]
 
 // Plan v2: subnet arrays, private endpoint subnet in prod (D-06), reserved hub ranges (D-03/D-04, not created).
-// Peering: hub <-> each spoke only (A1). Still no UDR, resolver, NVA, test VM, private endpoint, or public IP.
+// Peering: hub <-> each spoke only (A1). Still no UDR, resolver, NVA, test VM or public IP.
 
 // Hub and spokes are derived from the plan roles, never typed by hand.
 var hubNetworks = filter(plan.networks, n => n.role == 'hub')
@@ -45,6 +45,41 @@ module peering './modules/peering.bicep' = {
   params: {
     hubVnetName: hubNetworks[0].vnetName
     spokeVnetNames: spokeVnetNames
+  }
+  dependsOn: [
+    networks
+  ]
+}
+
+// Private Blob access (D-06): PE in prod snet-pe; zone linked to hub and prod only (never nonprod).
+var prodNetwork = filter(plan.networks, n => n.role == 'prod')[0]
+var peSubnet = filter(prodNetwork.subnets, s => s.purpose == 'private-endpoints')[0]
+var dnsLinkedRoles = [
+  'hub'
+  'prod'
+]
+
+module storagePe './modules/storage-private-endpoint.bicep' = {
+  name: 'hp-ecdw-storage-pe'
+  params: {
+    location: location
+    tags: {
+      owner: owner
+      project: 'harbor-and-pine-ecdw'
+      environment: 'simulated-production'
+      lifecycle: 'temporary-lab'
+      managedBy: 'bicep'
+    }
+    storageAccountName: 'sthpecdw${take(uniqueString(resourceGroup().id),10)}'
+    privateEndpointSubnetId: resourceId(
+      'Microsoft.Network/virtualNetworks/subnets',
+      prodNetwork.vnetName,
+      peSubnet.name
+    )
+    dnsLinkedVnetIds: map(
+      filter(plan.networks, n => contains(dnsLinkedRoles, n.role)),
+      n => resourceId('Microsoft.Network/virtualNetworks', n.vnetName)
+    )
   }
   dependsOn: [
     networks
