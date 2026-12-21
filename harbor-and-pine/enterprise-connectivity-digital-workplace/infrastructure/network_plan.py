@@ -15,6 +15,9 @@ EXPECTED_REGION = "southcentralus"
 EXPECTED_ROLES = {"hub", "prod", "nonprod", "avd"}
 PROPOSED_SPACE = IPv4Network("10.0.0.0/8")
 SMALLEST_SUBNET_PREFIX = 29  # Azure reserves 5 addresses per subnet
+PE_MAX_PREFIX = 27           # private endpoint subnet: at least /27 (room for growth)
+PE_POLICY = "NetworkSecurityGroupEnabled"  # NSG rules must apply to PE traffic (diagnostic Q1)
+PE_ROLE = "prod"             # D-06: the private endpoint lives in the prod spoke
 
 
 def load_plan(path: Path = PLAN_PATH) -> dict:
@@ -39,24 +42,63 @@ def validate(plan: dict) -> list[str]:
             errors.append(f"Duplicate {field}")
 
     seen: list[IPv4Network] = []
+    pe_subnets = []
     for n in networks:
         role = n.get("role", "?")
         try:
             vnet = IPv4Network(n["addressPrefix"], strict=True)
-            subnet = IPv4Network(n["subnetPrefix"], strict=True)
         except (KeyError, ValueError) as exc:
             errors.append(f"{role}: invalid prefix ({exc})")
             continue
         if not vnet.subnet_of(PROPOSED_SPACE):
             errors.append(f"{role}: {vnet} is outside proposed private space {PROPOSED_SPACE}")
-        if not subnet.subnet_of(vnet):
-            errors.append(f"{role}: subnet {subnet} is outside VNet {vnet}")
-        if subnet.prefixlen > SMALLEST_SUBNET_PREFIX:
-            errors.append(f"{role}: subnet {subnet} is smaller than /{SMALLEST_SUBNET_PREFIX}")
         for other in seen:
             if vnet.overlaps(other):
                 errors.append(f"{role}: VNet {vnet} overlaps {other}")
         seen.append(vnet)
+
+        subnets = n.get("subnets") or []
+        if not subnets:
+            errors.append(f"{role}: no subnets defined")
+        names = [s.get("name") for s in subnets]
+        if len(set(names)) != len(names):
+            errors.append(f"{role}: duplicate subnet name")
+        allocated: list[tuple[str, IPv4Network]] = []
+        for s in subnets + (n.get("reserved") or []):
+            label = s.get("name", "?")
+            try:
+                net = IPv4Network(s["prefix"], strict=True)
+            except (KeyError, ValueError) as exc:
+                errors.append(f"{role}/{label}: invalid prefix ({exc})")
+                continue
+            if not net.subnet_of(vnet):
+                errors.append(f"{role}/{label}: {net} is outside VNet {vnet}")
+            if net.prefixlen > SMALLEST_SUBNET_PREFIX:
+                errors.append(f"{role}/{label}: {net} is smaller than /{SMALLEST_SUBNET_PREFIX}")
+            for other_label, other in allocated:
+                if net.overlaps(other):
+                    errors.append(f"{role}/{label}: {net} overlaps {other_label} {other}")
+            allocated.append((label, net))
+
+        for s in subnets:
+            is_pe = s.get("purpose") == "private-endpoints"
+            policy = s.get("privateEndpointNetworkPolicies")
+            if is_pe:
+                pe_subnets.append((role, s))
+                try:
+                    if IPv4Network(s["prefix"]).prefixlen > PE_MAX_PREFIX:
+                        errors.append(f"{role}/{s['name']}: private endpoint subnet must be /{PE_MAX_PREFIX} or larger")
+                except (KeyError, ValueError):
+                    pass
+                if policy != PE_POLICY:
+                    errors.append(f"{role}/{s.get('name')}: private endpoint subnet must set "
+                                  f"privateEndpointNetworkPolicies={PE_POLICY} so NSG rules apply")
+            elif policy is not None:
+                errors.append(f"{role}/{s.get('name')}: privateEndpointNetworkPolicies set on a non-PE subnet")
+
+    if len(pe_subnets) != 1 or (pe_subnets and pe_subnets[0][0] != PE_ROLE):
+        errors.append(f"Expected exactly one private endpoint subnet, in {PE_ROLE} (D-06); "
+                      f"found {[r for r, _ in pe_subnets]}")
 
     return errors
 

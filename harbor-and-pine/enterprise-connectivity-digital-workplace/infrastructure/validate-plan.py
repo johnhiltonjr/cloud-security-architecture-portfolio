@@ -17,8 +17,12 @@ if errors:
     sys.exit(1)
 
 for n in plan["networks"]:
-    print(f"PASS: {n['role']:8} {IPv4Network(n['addressPrefix'])} contains {IPv4Network(n['subnetPrefix'])}")
-print("PASS: four distinct candidate VNets and contained subnets.")
+    for s in n["subnets"]:
+        print(f"PASS: {n['role']:8} {IPv4Network(n['addressPrefix'])} contains {s['name']:18} {IPv4Network(s['prefix'])}"
+              + (f"  [{s['purpose']}, {s['privateEndpointNetworkPolicies']}]" if s.get("privateEndpointNetworkPolicies") else ""))
+    for r in n.get("reserved", []):
+        print(f"PASS: {n['role']:8} reserves {r['name']:18} {IPv4Network(r['prefix'])}  ({r['decision']}; not created)")
+print("PASS: four distinct candidate VNets; subnets and reservations contained and non-overlapping; one PE subnet in prod.")
 
 if len(sys.argv) > 1:
     existing = [l.strip() for l in Path(sys.argv[1]).read_text().splitlines() if l.strip() and not l.startswith("#")]
