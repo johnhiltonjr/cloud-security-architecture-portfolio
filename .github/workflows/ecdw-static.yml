@@ -97,6 +97,9 @@ jobs:
       - name: Offline network-plan tests
         id: plan_tests
         working-directory: ${{ env.ECDW_DIR }}/infrastructure
+        env:
+            # Compiled by the build step; the peering template tests FAIL (not skip) if it is missing.
+            ECDW_COMPILED_TEMPLATE: ${{ runner.temp }}/main.compiled.json
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/venv/bin/python" validate-plan.py
