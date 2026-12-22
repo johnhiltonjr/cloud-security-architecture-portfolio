@@ -46,6 +46,29 @@
           "purpose": "private-endpoints",
           "privateEndpointNetworkPolicies": "NetworkSecurityGroupEnabled"
         }
+      ], "securityRules": [
+        {
+          "id": "ECDW-NSG-01",
+          "name": "allow-app-to-blob-pe-out",
+          "direction": "Outbound",
+          "priority": 4000,
+          "source": "10.240.1.0/26",
+          "destination": "10.240.1.64/27",
+          "protocol": "Tcp",
+          "port": "443",
+          "justification": "D-06; NTC-01, NTC-02"
+        },
+        {
+          "id": "ECDW-NSG-02",
+          "name": "allow-app-to-blob-pe-in",
+          "direction": "Inbound",
+          "priority": 4001,
+          "source": "10.240.1.0/26",
+          "destination": "10.240.1.64/27",
+          "protocol": "Tcp",
+          "port": "443",
+          "justification": "D-06; NTC-01, NTC-02"
+        }
       ]
     },
     {
