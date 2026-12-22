@@ -7,6 +7,7 @@ internally consistent; it says nothing about overlap with live networks.
 from __future__ import annotations
 
 import json
+import re
 from ipaddress import IPv4Network
 from pathlib import Path
 
@@ -18,6 +19,9 @@ SMALLEST_SUBNET_PREFIX = 29  # Azure reserves 5 addresses per subnet
 PE_MAX_PREFIX = 27           # private endpoint subnet: at least /27 (room for growth)
 PE_POLICY = "NetworkSecurityGroupEnabled"  # NSG rules must apply to PE traffic (diagnostic Q1)
 PE_ROLE = "prod"             # D-06: the private endpoint lives in the prod spoke
+QUARANTINE_PRIORITY = 4090   # allow rules must beat deny-all-inbound (4090) / deny-all-outbound (4091)
+RULE_PROTOCOLS = {"Tcp", "Udp"}
+RULE_FIELDS = ("id", "name", "direction", "priority", "source", "destination", "protocol", "port", "justification")
 
 
 def load_plan(path: Path = PLAN_PATH) -> dict:
@@ -95,6 +99,45 @@ def validate(plan: dict) -> list[str]:
                                   f"privateEndpointNetworkPolicies={PE_POLICY} so NSG rules apply")
             elif policy is not None:
                 errors.append(f"{role}/{s.get('name')}: privateEndpointNetworkPolicies set on a non-PE subnet")
+
+    rule_ids: list[str] = []
+    for n in networks:
+        role = n.get("role", "?")
+        try:
+            vnet = IPv4Network(n["addressPrefix"], strict=True)
+        except (KeyError, ValueError):
+            continue
+        priorities: set[tuple[str, int]] = set()
+        for r in n.get("securityRules") or []:
+            rid = r.get("id", "?")
+            missing = [f for f in RULE_FIELDS if r.get(f) in (None, "")]
+            if missing:
+                errors.append(f"{role}/{rid}: rule missing {missing}")
+                continue
+            rule_ids.append(rid)
+            if r["direction"] not in ("Inbound", "Outbound"):
+                errors.append(f"{role}/{rid}: direction must be Inbound or Outbound")
+            if not isinstance(r["priority"], int) or not 100 <= r["priority"] < QUARANTINE_PRIORITY:
+                errors.append(f"{role}/{rid}: priority must be an integer from 100 to {QUARANTINE_PRIORITY - 1}")
+            key = (r["direction"], r["priority"])
+            if key in priorities:
+                errors.append(f"{role}/{rid}: duplicate {r['direction']} priority {r['priority']}")
+            priorities.add(key)
+            if r["protocol"] not in RULE_PROTOCOLS:
+                errors.append(f"{role}/{rid}: protocol must be Tcp or Udp (no '*')")
+            if "*" in str(r["port"]) or "-" in str(r["port"]):
+                errors.append(f"{role}/{rid}: port must be a single explicit port")
+            for field in ("source", "destination"):
+                try:
+                    net = IPv4Network(r[field], strict=True)
+                    if not net.subnet_of(vnet):
+                        errors.append(f"{role}/{rid}: {field} {net} is outside VNet {vnet}")
+                except ValueError:
+                    errors.append(f"{role}/{rid}: {field} must be a CIDR inside the VNet (no '*' or service tags)")
+            if not re.search(r"\bD-\d+", r["justification"]):
+                errors.append(f"{role}/{rid}: justification must cite a decision ID (D-nn)")
+    if len(set(rule_ids)) != len(rule_ids):
+        errors.append("Duplicate security rule id")
 
     if len(pe_subnets) != 1 or (pe_subnets and pe_subnets[0][0] != PE_ROLE):
         errors.append(f"Expected exactly one private endpoint subnet, in {PE_ROLE} (D-06); "

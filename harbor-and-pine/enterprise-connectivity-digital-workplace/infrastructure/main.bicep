@@ -32,6 +32,7 @@ module networks './modules/virtual-network.bicep' = [
       nsgName: network.nsgName
       addressPrefix: network.addressPrefix
       subnets: network.subnets
+      securityRules: network.?securityRules ?? []
       tags: {
         owner: owner
         project: 'harbor-and-pine-ecdw'
