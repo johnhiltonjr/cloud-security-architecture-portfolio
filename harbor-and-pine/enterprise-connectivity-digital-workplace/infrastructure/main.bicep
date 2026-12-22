@@ -10,6 +10,16 @@ param owner string
 ])
 param location string = 'southcentralus'
 
+@description('Local admin user name for the test VMs.')
+param adminUsername string
+
+@description('Serial Console password for the test VMs (D-05). Supplied at deploy time only.')
+@secure()
+param adminPassword string
+
+@description('SSH public key for the test VMs.')
+param sshPublicKey string
+
 // Candidate addresses only. Reconcile against personal IPAM before any What-If or deployment.
 var plan = loadJsonContent('network-plan.json')
 
@@ -84,4 +94,53 @@ module storagePe './modules/storage-private-endpoint.bicep' = {
   dependsOn: [
     networks
   ]
+}
+
+// Test VMs (D-05): one in prod snet-app, one in nonprod snet-test. Private only.
+var testVmRoles = [
+  'prod'
+  'nonprod'
+]
+var testVms = [
+  for role in testVmRoles: {
+    role: role
+    network: filter(plan.networks, n => n.role == role)[0]
+  }
+]
+
+module vms './modules/test-vm.bicep' = [
+  for t in testVms: {
+    name: 'hp-ecdw-vm-${t.role}'
+    params: {
+      location: location
+      tags: {
+        owner: owner
+        project: 'harbor-and-pine-ecdw'
+        environment: t.network.environment
+        lifecycle: 'temporary-lab'
+        managedBy: 'bicep'
+      }
+      vmName: 'vm-hp-${t.role}-test-01'
+      subnetId: resourceId(
+        'Microsoft.Network/virtualNetworks/subnets',
+        t.network.vnetName,
+        filter(t.network.subnets, s => s.purpose == 'test')[0].name
+      )
+      adminUsername: adminUsername
+      adminPassword: adminPassword
+      sshPublicKey: sshPublicKey
+    }
+    dependsOn: [
+      networks
+    ]
+  }
+]
+
+// R18 / R07 option (b): only the PROD VM may read Blob, scoped to the storage account.
+module prodBlobReader './modules/blob-reader-assignment.bicep' = {
+  name: 'hp-ecdw-prod-blob-reader'
+  params: {
+    storageAccountName: storagePe.outputs.storageAccountName
+    principalId: vms[indexOf(testVmRoles, 'prod')].outputs.principalId
+  }
 }
