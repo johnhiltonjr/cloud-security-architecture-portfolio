@@ -11,9 +11,9 @@ param subnetId string
 
 @description('Approved sizes only (D-02.3). Changing this list is a reviewed change, priced by price-lab.py.')
 @allowed([
-  'Standard_B2ats_v2'
+  'Standard_D2als_v7'
 ])
-param vmSize string = 'Standard_B2ats_v2'
+param vmSize string = 'Standard_D2als_v7'
 
 param adminUsername string
 

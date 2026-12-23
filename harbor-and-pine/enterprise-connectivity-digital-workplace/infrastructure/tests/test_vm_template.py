@@ -17,7 +17,7 @@ import pytest
 INFRA = Path(__file__).resolve().parents[1]
 DEPLOYMENT = "Microsoft.Resources/deployments"
 BLOB_DATA_READER = "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1"
-APPROVED_SIZES = ["Standard_B2ats_v2"]
+APPROVED_SIZES = ["Standard_D2als_v7"]
 
 
 @pytest.fixture(scope="module")
