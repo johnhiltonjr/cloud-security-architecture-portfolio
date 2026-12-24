@@ -13,40 +13,64 @@ param tags object
 @minLength(1)
 param subnets array
 
-// Intentionally quarantined starting point. Add only reviewed, scoped permits in a later change.
+@description('Reviewed allow rules from network-plan.json (traffic matrix). Added to the quarantine baseline, inline.')
+param securityRules array = []
+
+// Allow rules come from the plan; each carries its traffic-matrix ID and justification.
+var allowRules = [
+  for r in securityRules: {
+    name: r.name
+    properties: {
+      description: '${r.id}: ${r.justification}'
+      access: 'Allow'
+      direction: r.direction
+      priority: r.priority
+      protocol: r.protocol
+      sourceAddressPrefix: r.source
+      sourcePortRange: '*'
+      destinationAddressPrefix: r.destination
+      destinationPortRange: r.port
+    }
+  }
+]
+
+// Quarantine baseline (ECDW-NSG-03/04): present on every NSG, always last.
+var quarantineRules = [
+  {
+    name: 'deny-all-inbound'
+    properties: {
+      access: 'Deny'
+      direction: 'Inbound'
+      priority: 4090
+      protocol: '*'
+      sourceAddressPrefix: '*'
+      sourcePortRange: '*'
+      destinationAddressPrefix: '*'
+      destinationPortRange: '*'
+    }
+  }
+  {
+    name: 'deny-all-outbound'
+    properties: {
+      access: 'Deny'
+      direction: 'Outbound'
+      priority: 4091
+      protocol: '*'
+      sourceAddressPrefix: '*'
+      sourcePortRange: '*'
+      destinationAddressPrefix: '*'
+      destinationPortRange: '*'
+    }
+  }
+]
+
+// Quarantined by default; reviewed allow rules (traffic matrix) are added from the plan.
 resource nsg 'Microsoft.Network/networkSecurityGroups@2024-05-01' = {
   name: nsgName
   location: location
   tags: tags
   properties: {
-    securityRules: [
-      {
-        name: 'deny-all-inbound'
-        properties: {
-          access: 'Deny'
-          direction: 'Inbound'
-          priority: 4090
-          protocol: '*'
-          sourceAddressPrefix: '*'
-          sourcePortRange: '*'
-          destinationAddressPrefix: '*'
-          destinationPortRange: '*'
-        }
-      }
-      {
-        name: 'deny-all-outbound'
-        properties: {
-          access: 'Deny'
-          direction: 'Outbound'
-          priority: 4091
-          protocol: '*'
-          sourceAddressPrefix: '*'
-          sourcePortRange: '*'
-          destinationAddressPrefix: '*'
-          destinationPortRange: '*'
-        }
-      }
-    ]
+    securityRules: concat(allowRules, quarantineRules) // inline: one owner, no child-rule drift
   }
 }
 
@@ -60,19 +84,21 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
         addressPrefix
       ]
     }
-    subnets: [for s in subnets: {
-      name: s.name
-      properties: {
-        addressPrefix: s.prefix
-        defaultOutboundAccess: false
-        networkSecurityGroup: {
-          id: nsg.id
+    subnets: [
+      for s in subnets: {
+        name: s.name
+        properties: {
+          addressPrefix: s.prefix
+          defaultOutboundAccess: false
+          networkSecurityGroup: {
+            id: nsg.id
+          }
+          // Only private-endpoint subnets set this. 'NetworkSecurityGroupEnabled' makes NSG rules
+          // apply to private endpoint traffic (without it the PE side ignores the NSG).
+          privateEndpointNetworkPolicies: s.?privateEndpointNetworkPolicies ?? 'Disabled'
         }
-        // Only private-endpoint subnets set this. 'NetworkSecurityGroupEnabled' makes NSG rules
-        // apply to private endpoint traffic (without it the PE side ignores the NSG).
-        privateEndpointNetworkPolicies: s.?privateEndpointNetworkPolicies ?? 'Disabled'
       }
-    }]
+    ]
   }
 }
 
