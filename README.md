@@ -22,12 +22,12 @@ Identity and Zero Trust are cross-cutting architectural capabilities, not a stan
 
 ## Flagship enterprise program — Harbor & Pine Insurance
 
-Harbor & Pine is a fictional insurer with roughly 1,200 employees, a Microsoft-centric environment and an acquired AWS-based insurtech, QuoteFast. Its cloud transformation addresses security governance, workforce access, information protection and sustainable operating practices.
+Harbor & Pine is a fictional insurer with roughly 1,200 employees, a Microsoft-centric environment and an acquired AWS-based insurtech, QuoteFast. Its cloud transformation addresses security governance, workforce access, information protection and sustainable operating practices. The target direction is an Azure-first, Zero Trust–aligned hybrid and multicloud architecture built on governed landing zones. Enterprise-scale architecture is modeled separately from reduced-lab implementation and validated evidence.
 
 | Project | Objective | Status |
 |---|---|---|
 | [Cloud Governance & Platform Security — Azure + AWS](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab) | Implement preventive and detective controls, policy-as-code, secure pipelines, remediation and cross-cloud governance | Active; see [project status](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab/blob/main/docs/project-status.md) for dated evidence and remaining work |
-| [Enterprise Connectivity & Digital Workplace](harbor-and-pine/enterprise-connectivity-digital-workplace/README.md) | Design and validate secure corporate laptop, BYOD and AVD access, hub-and-spoke networking, hybrid DNS, private connectivity and network inspection | Planned Bicep implementation and architecture validation sprint, December 20–26, 2026 |
+| [Enterprise Connectivity & Digital Workplace](harbor-and-pine/enterprise-connectivity-digital-workplace/README.md) | Design and validate secure corporate laptop, BYOD and AVD access, hub-and-spoke networking, hybrid DNS, private connectivity and network inspection | Sprint 1 complete (December 20–26, 2026): reduced lab deployed with Bicep, 7 of 7 runtime tests passed, then removed. See the [test evidence and its limits](harbor-and-pine/enterprise-connectivity-digital-workplace/evidence/2026-12-24-sprint1-runtime-tests.md). Hybrid DNS, firewall inspection and workforce access are design-only |
 | Data Security & Information Protection | Translate information protection requirements into cloud and SaaS architecture, classification, DLP and validated data controls | Planned |
 | Technology Strategy, Governance & Operations | Establish design assurance, ownership, risk decisions, service reliability, operational readiness and cost accountability | Cross-project; evidence developed as the workstreams mature |
 
@@ -54,7 +54,7 @@ The original phase IDs and evidence remain intact. Future work follows the updat
 | Area | Tools and practices |
 |---|---|
 | Cloud architecture | Azure Landing Zones, Azure networking, Private Link, hybrid DNS, Azure Policy; selected AWS IAM, S3, networking and governance scenarios |
-| Infrastructure as code | Terraform for cloud guardrails, Bicep for the proposed Enterprise Connectivity & Digital Workplace workstream; separate resource ownership |
+| Infrastructure as code | Terraform for cloud guardrails, Bicep for the Enterprise Connectivity & Digital Workplace workstream; separate resource ownership |
 | Secure delivery | GitHub Actions, Azure DevOps, OIDC federation, Checkov, OPA/Rego, controlled deployments |
 | Identity and workload security | Microsoft Entra ID, Conditional Access, RBAC, PIM, managed and federated identities |
 | Information protection | Microsoft Purview and DLP where supported, classification, encryption, secrets and key management, secure storage |

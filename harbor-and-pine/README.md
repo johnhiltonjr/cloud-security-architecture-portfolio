@@ -9,7 +9,7 @@ Auburn Financial Group (AFG) is a separate, earlier case study. Its work stays a
 | Workstream | Code | Purpose | Implementation lives in | IaC | Status |
 |---|---|---|---|---|---|
 | [Cloud Governance & Platform Security](cloud-governance-platform-security/README.md) | CGPS | Preventive and detective controls, policy as code, secure pipelines, Azure + AWS governance | [Cloud-Guardrails-Lab](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab) (separate repository) | Terraform | Active |
-| [Enterprise Connectivity & Digital Workplace](enterprise-connectivity-digital-workplace/README.md) | ECDW | Hub-and-spoke networking, private connectivity, hybrid DNS, workforce access patterns | This repository, `enterprise-connectivity-digital-workplace/` | Bicep | Sprint 0 closed for acceptance; Sprint 1 Dec 20–26, 2026 |
+| [Enterprise Connectivity & Digital Workplace](enterprise-connectivity-digital-workplace/README.md) | ECDW | Hub-and-spoke networking, private connectivity, hybrid DNS, workforce access patterns | This repository, `enterprise-connectivity-digital-workplace/` | Bicep | Sprint 1 complete (Dec 20–26, 2026): lab deployed, tested and removed ([evidence](enterprise-connectivity-digital-workplace/evidence/2026-12-24-sprint1-runtime-tests.md)) |
 | [Data Security & Information Protection](data-security-information-protection/README.md) | DSIP | Data classification, protection and private data access across cloud and SaaS | Not started | — | Planned (January 2027) |
 | [Technology Strategy, Governance & Operations](technology-strategy-governance-operations/README.md) | TSGO | Decisions, risk, cost, operating model and program governance | `program-governance/` and each workstream's records | — | Cross-cutting |
 
