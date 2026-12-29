@@ -1,7 +1,7 @@
 # Harbor & Pine — Enterprise Connectivity & Digital Workplace
 
 **Sprint 01:** December 20–26, 2026 | **Sprint 0 readiness:** December 17–19  
-**Status:** Planned; no cloud deployment or live control effectiveness claimed.
+**Status:** Sprint 1 complete. The reduced lab was deployed on December 23, passed 7 of 7 runtime tests on December 24 and was then removed. See the [runtime test evidence](evidence/2026-12-24-sprint1-runtime-tests.md) for what the tests do and don't show. Hybrid DNS, firewall inspection and workforce access are design-only.
 
 ## Business context and objective
 
@@ -39,20 +39,22 @@ All names and CIDRs must be newly selected, fictional, and checked against the p
 
 | ID | Work item | Acceptance criteria | Status |
 |---|---|---|---|
-| ECDW-01 | Scenario and access model | Fictional business requirements and trust boundaries documented; corporate, BYOD and AVD access paths distinguished | Planned |
-| ECDW-02 | Addressing and isolation | Four VNets and approved subnets proposed; no overlapping prefixes; ownership and traffic matrix recorded | Planned |
-| ECDW-03 | Bicep foundation | New personal-lab modules compile/lint; resource scope and tag requirements reviewed; no existing resource ownership conflict | Planned |
-| ECDW-04 | DNS and private access | Blob private endpoint, appropriate zone links, storage public access disabled; approved path resolves to intended private IP | Planned |
-| ECDW-05 | Positive and negative tests | Authorized client reaches approved service; unauthorized client and nonprod-to-prod path fail as designed; test conditions and actual results recorded | Planned |
-| ECDW-06 | Inspection and routing | Firewall inspection intent, allowed paths, routing and return-path assumptions documented; simulation clearly distinguished from vendor deployment | Planned |
-| ECDW-07 | Change and cost control | What-if reviewed before deployment; lab budget, artifacts, cleanup and rollback steps approved; no public exposure or unapproved resources | Planned |
-| ECDW-08 | Evidence and architecture defense | ADRs, diagram, test matrix, observed results, residual risks, cost/cleanup record and limitations committed as sanitized evidence | Planned |
+| ECDW-01 | Scenario and access model | Fictional business requirements and trust boundaries documented; corporate, BYOD and AVD access paths distinguished | Partial: requirements and boundaries documented; access paths not yet designed in detail |
+| ECDW-02 | Addressing and isolation | Four VNets and approved subnets proposed; no overlapping prefixes; ownership and traffic matrix recorded | Done ([traffic matrix](docs/sprint-1/traffic-matrix.md)) |
+| ECDW-03 | Bicep foundation | New personal-lab modules compile/lint; resource scope and tag requirements reviewed; no existing resource ownership conflict | Done |
+| ECDW-04 | DNS and private access | Blob private endpoint, appropriate zone links, storage public access disabled; approved path resolves to intended private IP | Done ([T1](evidence/2026-12-24-sprint1-runtime-tests.md)) |
+| ECDW-05 | Positive and negative tests | Authorized client reaches approved service; unauthorized client and nonprod-to-prod path fail as designed; test conditions and actual results recorded | Done with limits: 7 of 7 tests run passed; Network Watcher checks not run ([evidence](evidence/2026-12-24-sprint1-runtime-tests.md)) |
+| ECDW-06 | Inspection and routing | Firewall inspection intent, allowed paths, routing and return-path assumptions documented; simulation clearly distinguished from vendor deployment | Not delivered; deferred ([D-04](docs/sprint-0/decision-register.md)) |
+| ECDW-07 | Change and cost control | What-if reviewed before deployment; lab budget, artifacts, cleanup and rollback steps approved; no public exposure or unapproved resources | Done with deviations: overnight run and manual teardown ([evidence](evidence/2026-12-24-sprint1-runtime-tests.md)) |
+| ECDW-08 | Evidence and architecture defense | ADRs, diagram, test matrix, observed results, residual risks, cost/cleanup record and limitations committed as sanitized evidence | Partial: results, cost and limits published; ADRs and diagram outstanding |
 
 ## Integration with Cloud Guardrails
 
 Use the [Cloud Governance & Platform Security control catalog](https://github.com/johnhiltonjr/Cloud-Guardrails-Lab) and [portfolio integration model](../../PORTFOLIO-ROADMAP.md). Trace C-01 ownership, C-02 storage public network access, C-03 allowed regions, C-05 secure transfer, C-06 least-privilege deployment identity and any applicable C-04/C-07 requirements. Map applicability explicitly; do not claim policy assignment or control effectiveness without observed evidence. Cloud Guardrails Module 1 closure is a separate workstream.
 
 ## Sprint 0 go/no-go checklist
+
+This original checklist was replaced by gates G1–G8 and is kept for history. See the [acceptance record](docs/sprint-0/g1-acceptance-record.md).
 
 - [ ] Confirm personal sandbox subscription, resource ownership and billing limits locally.
 - [ ] Verify Azure CLI and Bicep compiler availability.
